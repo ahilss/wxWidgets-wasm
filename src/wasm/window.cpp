@@ -362,18 +362,13 @@ bool wxWindowWasm::SetCursor(const wxCursor &cursor)
         return false;
     }
 
-    bool mouseInsideWindow = GetScreenRect().Contains(wxGetMousePosition());
-
-    if (GetCapture() == NULL && mouseInsideWindow)
+    if (cursor.IsOk())
     {
-        if (cursor.IsOk())
-        {
-            wxSetCursor(cursor);
-        }
-        else
-        {
-            wxSetCursor(*wxSTANDARD_CURSOR);
-        }
+        wxSetCursor(cursor);
+    }
+    else
+    {
+        wxSetCursor(*wxSTANDARD_CURSOR);
     }
 
     return true;

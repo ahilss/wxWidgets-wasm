@@ -684,6 +684,7 @@ void wxPopupFocusHandler::OnChar(wxKeyEvent& event)
     {
         // by default, dismiss the popup
         m_popup->DismissAndNotify();
+        event.Skip(false);
     }
 }
 

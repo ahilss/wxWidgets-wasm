@@ -236,7 +236,7 @@ void SetKeyboardModifiers(const EmscriptenKeyboardEvent& emscriptenEvent,
     event->SetRawControlDown(emscriptenEvent.ctrlKey);
 }
 
-void InitKeyEvent(int emscriptenEventType,
+bool InitKeyEvent(int emscriptenEventType,
                   const EmscriptenKeyboardEvent& emscriptenEvent,
                   wxKeyEvent *event)
 {
@@ -250,6 +250,7 @@ void InitKeyEvent(int emscriptenEventType,
     const std::string domKeyCode(emscriptenEvent.code);
     const std::string charText(emscriptenEvent.key);
 
+    //printf("event type: %d\n", emscriptenEventType);
     //printf("key code: %lu\n", emscriptenEvent.keyCode);
     //printf("char code: %c\n", static_cast<char>(emscriptenEvent.keyCode));
     //printf("dom code: %s\n", domKeyCode.c_str());
@@ -267,7 +268,7 @@ void InitKeyEvent(int emscriptenEventType,
     }
     else
     {
-        event->m_keyCode = WXK_NONE;
+        return false;
     }
 
 #if wxUSE_UNICODE
@@ -283,6 +284,8 @@ void InitKeyEvent(int emscriptenEventType,
 #endif
 
     event->SetTimestamp(0);
+
+    return true;
 }
 
 } // anonymous namespace
@@ -294,7 +297,10 @@ bool EmscriptenKeyboardEventToWXEvent(int emscriptenEventType,
     wxEventType eventType = GetKeyEventType(emscriptenEventType);
 
     keyEvent->SetEventType(eventType);
-    InitKeyEvent(emscriptenEventType, emscriptenEvent, keyEvent);
+    if (!InitKeyEvent(emscriptenEventType, emscriptenEvent, keyEvent))
+    {
+        return false;
+    }
 
     return true;
 }

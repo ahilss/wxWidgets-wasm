@@ -91,7 +91,7 @@ EMSCRIPTEN_LDFLAGS += -s ERROR_ON_UNDEFINED_SYMBOLS=0
 # Default Paths
 #
 INC_PATHS := $(EXTRA_INC_PATHS)
-LIB_PATHS := $(NACL_SDK_ROOT)/lib $(EXTRA_LIB_PATHS)
+LIB_PATHS := $(EXTRA_LIB_PATHS)
 
 
 # Define a LOG macro that allow a command to be run in quiet mode where

@@ -5269,6 +5269,7 @@ COND_TOOLKIT_WASM___LOWLEVEL_SRC_OBJECTS =  \
   monodll_wasm_font.o \
   monodll_wasm_fontenum.o \
   monodll_wasm_fontutil.o \
+  monodll_wasm_graphics.o \
   monodll_keyboard.o \
   monodll_mouse.o \
   monodll_wasm_nonownedwnd.o \
@@ -6214,6 +6215,7 @@ COND_TOOLKIT_WASM___LOWLEVEL_SRC_OBJECTS_1 =  \
   monodll_wasm_font.o \
   monodll_wasm_fontenum.o \
   monodll_wasm_fontutil.o \
+  monodll_wasm_graphics.o \
   monodll_keyboard.o \
   monodll_mouse.o \
   monodll_wasm_nonownedwnd.o \
@@ -7339,6 +7341,7 @@ COND_TOOLKIT_WASM___LOWLEVEL_SRC_OBJECTS_2 =  \
   monolib_wasm_font.o \
   monolib_wasm_fontenum.o \
   monolib_wasm_fontutil.o \
+  monolib_wasm_graphics.o \
   monolib_keyboard.o \
   monolib_mouse.o \
   monolib_wasm_nonownedwnd.o \
@@ -8284,6 +8287,7 @@ COND_TOOLKIT_WASM___LOWLEVEL_SRC_OBJECTS_3 =  \
   monolib_wasm_font.o \
   monolib_wasm_fontenum.o \
   monolib_wasm_fontutil.o \
+  monolib_wasm_graphics.o \
   monolib_keyboard.o \
   monolib_mouse.o \
   monolib_wasm_nonownedwnd.o \
@@ -9559,6 +9563,7 @@ COND_TOOLKIT_WASM___LOWLEVEL_SRC_OBJECTS_4 =  \
   coredll_wasm_font.o \
   coredll_wasm_fontenum.o \
   coredll_wasm_fontutil.o \
+  coredll_wasm_graphics.o \
   coredll_keyboard.o \
   coredll_mouse.o \
   coredll_wasm_nonownedwnd.o \
@@ -10504,6 +10509,7 @@ COND_TOOLKIT_WASM___LOWLEVEL_SRC_OBJECTS_5 =  \
   coredll_wasm_font.o \
   coredll_wasm_fontenum.o \
   coredll_wasm_fontutil.o \
+  coredll_wasm_graphics.o \
   coredll_keyboard.o \
   coredll_mouse.o \
   coredll_wasm_nonownedwnd.o \
@@ -11361,6 +11367,7 @@ COND_TOOLKIT_WASM___LOWLEVEL_SRC_OBJECTS_6 =  \
   corelib_wasm_font.o \
   corelib_wasm_fontenum.o \
   corelib_wasm_fontutil.o \
+  corelib_wasm_graphics.o \
   corelib_keyboard.o \
   corelib_mouse.o \
   corelib_wasm_nonownedwnd.o \
@@ -12306,6 +12313,7 @@ COND_TOOLKIT_WASM___LOWLEVEL_SRC_OBJECTS_7 =  \
   corelib_wasm_font.o \
   corelib_wasm_fontenum.o \
   corelib_wasm_fontutil.o \
+  corelib_wasm_graphics.o \
   corelib_keyboard.o \
   corelib_mouse.o \
   corelib_wasm_nonownedwnd.o \
@@ -19581,6 +19589,9 @@ monodll_sound_sdl.o: $(srcdir)/src/unix/sound_sdl.cpp $(MONODLL_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@monodll_wasm_fontutil.o: $(srcdir)/src/wasm/fontutil.cpp $(MONODLL_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(MONODLL_CXXFLAGS) $(srcdir)/src/wasm/fontutil.cpp
 
+@COND_TOOLKIT_WASM_USE_GUI_1@monodll_wasm_graphics.o: $(srcdir)/src/wasm/graphics.cpp $(MONODLL_ODEP)
+@COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(MONODLL_CXXFLAGS) $(srcdir)/src/wasm/graphics.cpp
+
 @COND_TOOLKIT_WASM_USE_GUI_1@monodll_keyboard.o: $(srcdir)/src/wasm/keyboard.cpp $(MONODLL_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(MONODLL_CXXFLAGS) $(srcdir)/src/wasm/keyboard.cpp
 
@@ -24996,6 +25007,9 @@ monolib_sound_sdl.o: $(srcdir)/src/unix/sound_sdl.cpp $(MONOLIB_ODEP)
 
 @COND_TOOLKIT_WASM_USE_GUI_1@monolib_wasm_fontutil.o: $(srcdir)/src/wasm/fontutil.cpp $(MONOLIB_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(MONOLIB_CXXFLAGS) $(srcdir)/src/wasm/fontutil.cpp
+
+@COND_TOOLKIT_WASM_USE_GUI_1@monolib_wasm_graphics.o: $(srcdir)/src/wasm/graphics.cpp $(MONOLIB_ODEP)
+@COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(MONOLIB_CXXFLAGS) $(srcdir)/src/wasm/graphics.cpp
 
 @COND_TOOLKIT_WASM_USE_GUI_1@monolib_keyboard.o: $(srcdir)/src/wasm/keyboard.cpp $(MONOLIB_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(MONOLIB_CXXFLAGS) $(srcdir)/src/wasm/keyboard.cpp
@@ -30504,6 +30518,9 @@ coredll_sound_sdl.o: $(srcdir)/src/unix/sound_sdl.cpp $(COREDLL_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@coredll_wasm_fontutil.o: $(srcdir)/src/wasm/fontutil.cpp $(COREDLL_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(COREDLL_CXXFLAGS) $(srcdir)/src/wasm/fontutil.cpp
 
+@COND_TOOLKIT_WASM_USE_GUI_1@coredll_wasm_graphics.o: $(srcdir)/src/wasm/graphics.cpp $(COREDLL_ODEP)
+@COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(COREDLL_CXXFLAGS) $(srcdir)/src/wasm/graphics.cpp
+
 @COND_TOOLKIT_WASM_USE_GUI_1@coredll_keyboard.o: $(srcdir)/src/wasm/keyboard.cpp $(COREDLL_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(COREDLL_CXXFLAGS) $(srcdir)/src/wasm/keyboard.cpp
 
@@ -34896,6 +34913,9 @@ corelib_sound_sdl.o: $(srcdir)/src/unix/sound_sdl.cpp $(CORELIB_ODEP)
 
 @COND_TOOLKIT_WASM_USE_GUI_1@corelib_wasm_fontutil.o: $(srcdir)/src/wasm/fontutil.cpp $(CORELIB_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(CORELIB_CXXFLAGS) $(srcdir)/src/wasm/fontutil.cpp
+
+@COND_TOOLKIT_WASM_USE_GUI_1@corelib_wasm_graphics.o: $(srcdir)/src/wasm/graphics.cpp $(CORELIB_ODEP)
+@COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(CORELIB_CXXFLAGS) $(srcdir)/src/wasm/graphics.cpp
 
 @COND_TOOLKIT_WASM_USE_GUI_1@corelib_keyboard.o: $(srcdir)/src/wasm/keyboard.cpp $(CORELIB_ODEP)
 @COND_TOOLKIT_WASM_USE_GUI_1@	$(CXXC) -c -o $@ $(CORELIB_CXXFLAGS) $(srcdir)/src/wasm/keyboard.cpp

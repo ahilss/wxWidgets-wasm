@@ -66,6 +66,8 @@ public:
     virtual void SetTextForeground(const wxColour& colour) ;
     virtual void SetTextBackground(const wxColour& colour) ;
 
+    virtual void* GetHandle() const { return reinterpret_cast<void*>(m_jsId); }
+
 protected:
     virtual void DoSetDeviceClippingRegion(const wxRegion& region);
     virtual void DoSetClippingRegion(wxCoord x, wxCoord y,

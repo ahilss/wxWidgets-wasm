@@ -15,6 +15,105 @@
 
 #include "wx/private/graphics.h"
 
+#include <emscripten.h>
+
+void SetBrushForGraphicsContext(const wxBrush& brush, int contextId)
+{
+    int bitmapId = -1;
+
+    if (brush.GetStyle() == wxBRUSHSTYLE_STIPPLE)
+    {
+        wxBitmap *stippleBitmap = brush.GetStipple();
+        wxASSERT_MSG(stippleBitmap != NULL, "stipple brush without bitmap");
+
+        stippleBitmap->SyncToJs();
+        bitmapId = stippleBitmap->GetJavascriptId();
+    }
+
+    EM_ASM({
+        setBrush($0, $1, $2);
+    }, contextId, brush.GetColour().GetRGBA(), bitmapId);
+}
+
+enum HTML5LineJoin
+{
+    HTML5_LINE_JOIN_ROUND = 0,
+    HTML5_LINE_JOIN_BEVEL = 1,
+    HTML5_LINE_JOIN_MITER = 2
+};
+
+enum HTML5LineCap
+{
+    HTML5_LINE_CAP_BUTT = 0,
+    HTML5_LINE_CAP_ROUND = 1,
+    HTML5_LINE_CAP_SQUARE = 2
+};
+
+HTML5LineJoin wxPenJoinToHTML5LineJoin(wxPenJoin penJoin)
+{
+    switch (penJoin)
+    {
+        case wxJOIN_BEVEL:
+            return HTML5_LINE_JOIN_BEVEL;
+            break;
+        case wxJOIN_MITER:
+            return HTML5_LINE_JOIN_MITER;
+            break;
+        case wxJOIN_ROUND:
+            return HTML5_LINE_JOIN_ROUND;
+            break;
+        default:
+            wxFAIL_MSG(wxT("Invalid pen join"));
+            return HTML5_LINE_JOIN_ROUND;
+            break;
+    }
+}
+
+HTML5LineCap wxPenCapToHTML5LineCap(wxPenCap penCap)
+{
+    switch (penCap)
+    {
+        case wxCAP_ROUND:
+            return HTML5_LINE_CAP_ROUND;
+            break;
+        case wxCAP_PROJECTING:
+            return HTML5_LINE_CAP_SQUARE;
+            break;
+        case wxCAP_BUTT:
+            return HTML5_LINE_CAP_BUTT;
+            break;
+        default:
+            wxFAIL_MSG(wxT("Invalid pen cap"));
+            return HTML5_LINE_CAP_ROUND;
+            break;
+    }
+}
+
+void SetPenForGraphicsContext(const wxPen& pen, int contextId)
+{
+    int bitmapId = -1;
+
+    if (pen.GetStyle() == wxPENSTYLE_STIPPLE)
+    {
+        wxBitmap *stippleBitmap = pen.GetStipple();
+        wxASSERT_MSG(stippleBitmap != NULL, "stipple pen without bitmap");
+
+        stippleBitmap->SyncToJs();
+        bitmapId = stippleBitmap->GetJavascriptId();
+    }
+
+    EM_ASM({
+        setPen($0, $1, $2, $3, $4, $5, $6, $7);
+    }, contextId,
+       pen.GetColour().GetRGBA(),
+       pen.GetWidth(),
+       wxPenJoinToHTML5LineJoin(pen.GetJoin()),
+       wxPenCapToHTML5LineCap(pen.GetCap()),
+       pen.GetDashCount(),
+       pen.GetDash(),
+       bitmapId);
+}
+
 class wxWasmBrushData : public wxGraphicsObjectRefData
 {
 public:
@@ -93,7 +192,7 @@ public :
 
     virtual ~wxWasmBitmapData() {}
 
-    virtual void * GetNativeBitmap() const wxOVERRIDE
+    virtual void* GetNativeBitmap() const wxOVERRIDE
     {
         wxFAIL_MSG(wxT("GetNativeBitmap is not implemented"));
         return NULL;
@@ -213,6 +312,18 @@ private:
     wxDECLARE_NO_COPY_CLASS(wxWasmFontData);
 };
 
+enum PathCommand {
+  PATH_COMMAND_MOVE = 0,
+  PATH_COMMAND_LINE,
+  PATH_COMMAND_QUAD_CURVE,
+  PATH_COMMAND_CUBIC_CURVE,
+  PATH_COMMAND_ARC,
+  PATH_COMMAND_RECT,
+  PATH_COMMAND_ROUND_RECT,
+  PATH_COMMAND_ELLIPSE,
+  PATH_COMMAND_CLOSE
+};
+
 class wxWasmGraphicsPathData : public wxGraphicsPathData {
 public:
     wxWasmGraphicsPathData(wxGraphicsRenderer* renderer) : wxGraphicsPathData(renderer) {}
@@ -223,29 +334,45 @@ public:
         return new wxWasmGraphicsPathData(*this);
     }
 
-    virtual void MoveToPoint(wxDouble WXUNUSED(x), wxDouble WXUNUSED(y)) wxOVERRIDE
+    virtual void MoveToPoint(wxDouble x, wxDouble y) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("MoveToPoint is not implemented"));
+        m_commandBuffer.push_back(PATH_COMMAND_MOVE);
+        m_commandBuffer.push_back(x);
+        m_commandBuffer.push_back(y);
     }
 
-    virtual void AddLineToPoint(wxDouble WXUNUSED(x), wxDouble WXUNUSED(y)) wxOVERRIDE
+    virtual void AddLineToPoint(wxDouble x, wxDouble y) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("AddLineToPoint is not implemented"));
+        m_commandBuffer.push_back(PATH_COMMAND_LINE);
+        m_commandBuffer.push_back(x);
+        m_commandBuffer.push_back(y);
     }
 
-    virtual void AddCurveToPoint(wxDouble WXUNUSED(cx1), wxDouble WXUNUSED(cy1), wxDouble WXUNUSED(cx2), wxDouble WXUNUSED(cy2), wxDouble WXUNUSED(x), wxDouble WXUNUSED(y)) wxOVERRIDE
+    virtual void AddCurveToPoint(wxDouble cx1, wxDouble cy1, wxDouble cx2, wxDouble cy2, wxDouble x, wxDouble y) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("AddCurveToPoint is not implemented"));
+        m_commandBuffer.push_back(PATH_COMMAND_CUBIC_CURVE);
+        m_commandBuffer.push_back(cx1);
+        m_commandBuffer.push_back(cy1);
+        m_commandBuffer.push_back(cx2);
+        m_commandBuffer.push_back(cy2);
+        m_commandBuffer.push_back(x);
+        m_commandBuffer.push_back(y);
     }
 
-    virtual void AddPath(const wxGraphicsPathData* WXUNUSED(path)) wxOVERRIDE
+    virtual void AddPath(const wxGraphicsPathData* path) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("AddPath is not implemented"));
+        const wxWasmGraphicsPathData* wasmPath =
+            dynamic_cast<const wxWasmGraphicsPathData*>(path);
+        wxASSERT(wasmPath);
+
+        m_commandBuffer.insert(m_commandBuffer.end(),
+                               wasmPath->m_commandBuffer.begin(),
+                               wasmPath->m_commandBuffer.end());
     }
 
     virtual void CloseSubpath() wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("CloseSubpath is not implemented"));
+        m_commandBuffer.push_back(PATH_COMMAND_CLOSE);
     }
 
     virtual void GetCurrentPoint(wxDouble* WXUNUSED(x), wxDouble* WXUNUSED(y)) const wxOVERRIDE
@@ -253,9 +380,61 @@ public:
         wxFAIL_MSG(wxT("GetCurrentPoint is not implemented"));
     }
 
-    virtual void AddArc(wxDouble WXUNUSED(x), wxDouble WXUNUSED(y), wxDouble WXUNUSED(r), wxDouble WXUNUSED(startAngle), wxDouble WXUNUSED(endAngle), bool WXUNUSED(clockwise)) wxOVERRIDE
+    virtual void AddArc(wxDouble x, wxDouble y, wxDouble r, wxDouble startAngle, wxDouble endAngle, bool clockwise) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("AddArc is not implemented"));
+        m_commandBuffer.push_back(PATH_COMMAND_ARC);
+        m_commandBuffer.push_back(x);
+        m_commandBuffer.push_back(y);
+        m_commandBuffer.push_back(r);
+        m_commandBuffer.push_back(startAngle);
+        m_commandBuffer.push_back(endAngle);
+        m_commandBuffer.push_back(clockwise ? 0.0 : 1.0);
+    }
+
+    virtual void AddQuadCurveToPoint(wxDouble cx, wxDouble cy, wxDouble x, wxDouble y) wxOVERRIDE
+    {
+        m_commandBuffer.push_back(PATH_COMMAND_QUAD_CURVE);
+        m_commandBuffer.push_back(cx);
+        m_commandBuffer.push_back(cy);
+        m_commandBuffer.push_back(x);
+        m_commandBuffer.push_back(y);
+    }
+
+    virtual void AddRectangle(wxDouble x, wxDouble y, wxDouble w, wxDouble h) wxOVERRIDE
+    {
+        m_commandBuffer.push_back(PATH_COMMAND_RECT);
+        m_commandBuffer.push_back(x);
+        m_commandBuffer.push_back(y);
+        m_commandBuffer.push_back(w);
+        m_commandBuffer.push_back(h);
+    }
+
+    virtual void AddCircle(wxDouble x, wxDouble y, wxDouble r) wxOVERRIDE
+    {
+        m_commandBuffer.push_back(PATH_COMMAND_ELLIPSE);
+        m_commandBuffer.push_back(x);
+        m_commandBuffer.push_back(y);
+        m_commandBuffer.push_back(r);
+        m_commandBuffer.push_back(r);
+    }
+
+    virtual void AddEllipse( wxDouble x, wxDouble y, wxDouble w, wxDouble h) wxOVERRIDE
+    {
+        m_commandBuffer.push_back(PATH_COMMAND_ELLIPSE);
+        m_commandBuffer.push_back(x);
+        m_commandBuffer.push_back(y);
+        m_commandBuffer.push_back(w / 2.0);
+        m_commandBuffer.push_back(h / 2.0);
+    }
+
+    virtual void AddRoundedRectangle( wxDouble x, wxDouble y, wxDouble w, wxDouble h, wxDouble radius) wxOVERRIDE
+    {
+        m_commandBuffer.push_back(PATH_COMMAND_ROUND_RECT);
+        m_commandBuffer.push_back(x);
+        m_commandBuffer.push_back(y);
+        m_commandBuffer.push_back(w);
+        m_commandBuffer.push_back(h);
+        m_commandBuffer.push_back(radius);
     }
 
     virtual void* GetNativePath() const wxOVERRIDE
@@ -285,11 +464,17 @@ public:
         return false;
     }
 
+    inline const std::vector<double>& GetCommandBuffer() const {
+      return m_commandBuffer;
+    }
+
 private:
     wxWasmGraphicsPathData(const wxWasmGraphicsPathData& rhs)
         : wxWasmGraphicsPathData(rhs.GetRenderer())
     {
     }
+
+    std::vector<double> m_commandBuffer;
 };
 
 class wxWasmGraphicsContext : public wxGraphicsContext
@@ -314,11 +499,13 @@ public:
 
     virtual void PushState() wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("PushState is not implemented"));
+        printf("PushState is not implemented\n");
+        wxFAIL_MSG("PushState is not implemented");
     }
 
     virtual void PopState() wxOVERRIDE
     {
+        printf("PopState is not implemented\n");
         wxFAIL_MSG(wxT("PopState is not implemented"));
     }
 
@@ -407,14 +594,66 @@ public:
         return wxGraphicsMatrix();
     }
 
-    virtual void StrokePath(const wxGraphicsPath& WXUNUSED(path)) wxOVERRIDE
+    virtual void SetPen(const wxGraphicsPen& pen) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("StrokePath is not implemented"));
+        wxGraphicsContext::SetPen(pen);
+        if (!m_pen.IsNull())
+        {
+            const wxPen& wxpen = GetWXPen();
+            SetPenForGraphicsContext(wxpen, GetJavascriptId());
+        }
     }
 
-    virtual void FillPath(const wxGraphicsPath& WXUNUSED(path), wxPolygonFillMode WXUNUSED(fillStyle) = wxODDEVEN_RULE) wxOVERRIDE
+    virtual void SetBrush(const wxGraphicsBrush& brush) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("FillPath is not implemented"));
+        wxGraphicsContext::SetBrush(brush);
+        if (!m_brush.IsNull()) {
+            SetBrushForGraphicsContext(GetWXBrush(), GetJavascriptId());
+        }
+    }
+
+    virtual void StrokePath(const wxGraphicsPath& path) wxOVERRIDE
+    {
+        if (!m_pen.IsNull() && GetWXPen().IsNonTransparent()) {
+            const wxWasmGraphicsPathData* pathData = static_cast<const wxWasmGraphicsPathData*>(path.GetPathData());
+            const std::vector<double>& commandBuffer = pathData->GetCommandBuffer();
+            EM_ASM({
+                drawPath($0, $1, $2, false, true);
+            }, GetJavascriptId(),
+               commandBuffer.size(),
+               commandBuffer.data());
+        }
+    }
+
+    virtual void FillPath(const wxGraphicsPath& path, wxPolygonFillMode WXUNUSED(fillStyle) = wxODDEVEN_RULE) wxOVERRIDE
+    {
+        if (!m_brush.IsNull() && GetWXBrush().IsNonTransparent()) {
+            const wxWasmGraphicsPathData* pathData = static_cast<const wxWasmGraphicsPathData*>(path.GetPathData());
+            const std::vector<double>& commandBuffer = pathData->GetCommandBuffer();
+            EM_ASM({
+                drawPath($0, $1, $2, true, false);
+            }, GetJavascriptId(),
+               commandBuffer.size(),
+               commandBuffer.data());
+        }
+    }
+
+    virtual void DrawPath(const wxGraphicsPath& path, wxPolygonFillMode fillStyle = wxODDEVEN_RULE) wxOVERRIDE
+    {
+        bool fill = !m_brush.IsNull() && GetWXBrush().IsNonTransparent();
+        bool stroke = !m_pen.IsNull() && GetWXPen().IsNonTransparent();
+
+        if (fill || stroke) {
+            const wxWasmGraphicsPathData* pathData = static_cast<const wxWasmGraphicsPathData*>(path.GetPathData());
+            const std::vector<double>& commandBuffer = pathData->GetCommandBuffer();
+            EM_ASM({
+                drawPath($0, $1, $2, $3, 4);
+            }, GetJavascriptId(),
+               commandBuffer.size(),
+               commandBuffer.data(),
+               fill,
+               stroke);
+        }
     }
 
     virtual void GetTextExtent(const wxString &WXUNUSED(text), wxDouble *WXUNUSED(width), wxDouble *WXUNUSED(height),
@@ -445,12 +684,28 @@ public:
 
     virtual void DrawRectangle(wxDouble x, wxDouble y, wxDouble w, wxDouble h) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("DrawRectangle is not implemented"));
+        EM_ASM({
+            drawRect($0, $1, $2, $3, $4, $5, $6);
+        }, GetJavascriptId(),
+           x,
+           y,
+           w,
+           h,
+           !m_brush.IsNull() && GetWXBrush().IsNonTransparent(),
+           !m_pen.IsNull() && GetWXPen().IsNonTransparent());
     }
 
-    virtual void DrawEllipse( wxDouble x, wxDouble y, wxDouble w, wxDouble h) wxOVERRIDE
+    virtual void DrawEllipse(wxDouble x, wxDouble y, wxDouble w, wxDouble h) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("DrawEllipse is not implemented"));
+        EM_ASM({
+            drawEllipse($0, $1, $2, $3, $4, $5, $6);
+        }, GetJavascriptId(),
+           x,
+           y,
+           w,
+           h,
+           !m_brush.IsNull() && GetWXBrush().IsNonTransparent(),
+           !m_pen.IsNull() && GetWXPen().IsNonTransparent());
     }
 
 protected:
@@ -458,6 +713,20 @@ protected:
     {
         wxFAIL_MSG(wxT("DoDrawText is not implemented"));
     }
+
+    inline const wxBrush& GetWXBrush() const {
+        wxASSERT(!m_brush.IsNull());
+        wxWasmBrushData* data = static_cast<wxWasmBrushData*>(m_brush.GetRefData());
+        return data->GetBrush();
+    }
+
+    inline const wxPen& GetWXPen() const {
+        wxASSERT(!m_pen.IsNull());
+        wxWasmPenData* data = static_cast<wxWasmPenData*>(m_pen.GetRefData());
+        return data->GetPen();
+    }
+
+    inline int GetJavascriptId() const { return m_jsId; }
 
 private:
     int m_jsId;

@@ -21,7 +21,6 @@
 #include "wx/rawbmp.h"
 #include "wx/tokenzr.h"
 #include "wx/wasm/dc.h"
-#include "wx/wasm/private.h"
 
 #include <emscripten.h>
 

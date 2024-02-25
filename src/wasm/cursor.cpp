@@ -17,8 +17,6 @@
 #include "wx/log.h"
 #endif // WX_PRECOMP
 
-#include "wx/wasm/private.h"
-
 #include <emscripten.h>
 
 //-----------------------------------------------------------------------------

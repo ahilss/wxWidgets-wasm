@@ -2898,7 +2898,6 @@ COND_TOOLKIT_WASM_LOWLEVEL_HDR =  \
   wx/wasm/evtloop.h \
   wx/wasm/font.h \
   wx/wasm/nonownedwnd.h \
-  wx/wasm/private.h \
   wx/wasm/pen.h \
   wx/wasm/popupwin.h \
   wx/wasm/region.h \

@@ -10,7 +10,6 @@
 
 #include "wx/app.h"
 #include "wx/nonownedwnd.h"
-#include "wx/wasm/private.h"
 #include "wx/wasm/private/display.h"
 
 #include <emscripten.h>

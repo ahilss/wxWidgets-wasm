@@ -13,6 +13,7 @@
 #include "wx/app.h"
 #include "wx/wasm/dc.h"
 #include "wx/wasm/private/display.h"
+#include "wx/wasm/private/graphics.h"
 
 #include <emscripten.h>
 
@@ -55,108 +56,19 @@ void wxWasmDCImpl::SetFont(const wxFont& font)
     m_fontDirty = true;
 }
 
-enum HTML5LineJoin
-{
-    HTML5_LINE_JOIN_ROUND = 0,
-    HTML5_LINE_JOIN_BEVEL = 1,
-    HTML5_LINE_JOIN_MITER = 2
-};
-
-enum HTML5LineCap
-{
-    HTML5_LINE_CAP_BUTT = 0,
-    HTML5_LINE_CAP_ROUND = 1,
-    HTML5_LINE_CAP_SQUARE = 2
-};
-
-HTML5LineJoin wxPenJoinToHTML5LineJoin(wxPenJoin penJoin)
-{
-    switch (penJoin)
-    {
-        case wxJOIN_BEVEL:
-            return HTML5_LINE_JOIN_BEVEL;
-            break;
-        case wxJOIN_MITER:
-            return HTML5_LINE_JOIN_MITER;
-            break;
-        case wxJOIN_ROUND:
-            return HTML5_LINE_JOIN_ROUND;
-            break;
-        default:
-            wxFAIL_MSG(wxT("Invalid pen join"));
-            return HTML5_LINE_JOIN_ROUND;
-            break;
-    }
-}
-
-HTML5LineCap wxPenCapToHTML5LineCap(wxPenCap penCap)
-{
-    switch (penCap)
-    {
-        case wxCAP_ROUND:
-            return HTML5_LINE_CAP_ROUND;
-            break;
-        case wxCAP_PROJECTING:
-            return HTML5_LINE_CAP_SQUARE;
-            break;
-        case wxCAP_BUTT:
-            return HTML5_LINE_CAP_BUTT;
-            break;
-        default:
-            wxFAIL_MSG(wxT("Invalid pen cap"));
-            return HTML5_LINE_CAP_ROUND;
-            break;
-    }
-}
-
 void wxWasmDCImpl::SetPen(const wxPen& pen)
 {
     if (pen != m_pen)
     {
         m_pen = pen;
-
-        int bitmapId = -1;
-
-        if (m_pen.GetStyle() == wxPENSTYLE_STIPPLE)
-        {
-            wxBitmap *stippleBitmap = m_pen.GetStipple();
-            wxASSERT_MSG(stippleBitmap != NULL, "stipple pen without bitmap");
-
-            stippleBitmap->SyncToJs();
-            bitmapId = stippleBitmap->GetJavascriptId();
-        }
-
-        EM_ASM({
-            setPen($0, $1, $2, $3, $4, $5, $6, $7);
-        }, GetJavascriptId(),
-           m_pen.GetColour().GetRGBA(),
-           m_pen.GetWidth(),
-           wxPenJoinToHTML5LineJoin(m_pen.GetJoin()),
-           wxPenCapToHTML5LineCap(m_pen.GetCap()),
-           m_pen.GetDashCount(),
-           m_pen.GetDash(),
-           bitmapId);
+        SetPenForGraphicsContext(m_pen, GetJavascriptId());
     }
 }
 
 void wxWasmDCImpl::SetBrush(const wxBrush& brush)
 {
     m_brush = brush;
-
-    int bitmapId = -1;
-
-    if (m_brush.GetStyle() == wxBRUSHSTYLE_STIPPLE)
-    {
-        wxBitmap *stippleBitmap = m_brush.GetStipple();
-        wxASSERT_MSG(stippleBitmap != NULL, "stipple brush without bitmap");
-
-        stippleBitmap->SyncToJs();
-        bitmapId = stippleBitmap->GetJavascriptId();
-    }
-
-    EM_ASM({
-        setBrush($0, $1, $2);
-    }, GetJavascriptId(), m_brush.GetColour().GetRGBA(), bitmapId);
+    SetBrushForGraphicsContext(m_brush, GetJavascriptId());
 }
 
 void wxWasmDCImpl::SetBackground(const wxBrush& brush)
@@ -473,9 +385,9 @@ void wxWasmDCImpl::DoDrawBitmap(const wxBitmap &bitmap, wxCoord x, wxCoord y,
     EM_ASM({
         drawBitmap($0, $1, $2, $3);
     }, GetJavascriptId(),
-    bitmap.GetJavascriptId(),
-    LogicalToDeviceDoubleX(x),
-    LogicalToDeviceDoubleY(y));
+       bitmap.GetJavascriptId(),
+       LogicalToDeviceDoubleX(x),
+       LogicalToDeviceDoubleY(y));
 }
 
 bool wxWasmDCImpl::DoBlit(wxCoord xdest, wxCoord ydest,
@@ -493,10 +405,10 @@ bool wxWasmDCImpl::DoBlit(wxCoord xdest, wxCoord ydest,
     EM_ASM({
         blit($0, $1, $2, $3, $4, $5, $6, $7);
     }, srcImpl->GetJavascriptId(),
-    GetJavascriptId(),
-    xsrc, ysrc,
-    width, height,
-    xdest, ydest);
+       GetJavascriptId(),
+       xsrc, ysrc,
+       width, height,
+       xdest, ydest);
 
     return true;
 }

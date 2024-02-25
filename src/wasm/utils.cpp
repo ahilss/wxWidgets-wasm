@@ -12,7 +12,6 @@
 #include "wx/app.h"
 #endif // WX_PRECOMP
 
-#include "wx/wasm/private.h"
 #include "wx/private/launchbrowser.h"
 
 #include <emscripten.h>

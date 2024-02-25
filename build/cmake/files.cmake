@@ -2293,6 +2293,7 @@ set(WASM_LOWLEVEL_SRC
     src/wasm/font.cpp
     src/wasm/fontenum.cpp
     src/wasm/fontutil.cpp
+    src/wasm/graphics.cpp
     src/wasm/keyboard.cpp
     src/wasm/mouse.cpp
     src/wasm/nonownedwnd.cpp
@@ -2331,7 +2332,6 @@ set(WASM_LOWLEVEL_SRC
     wx/wasm/evtloop.h
     wx/wasm/font.h
     wx/wasm/nonownedwnd.h
-    wx/wasm/private.h
     wx/wasm/pen.h
     wx/wasm/popupwin.h
     wx/wasm/region.h

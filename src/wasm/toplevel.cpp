@@ -14,7 +14,6 @@
 #include "wx/settings.h"
 #include "wx/toplevel.h"
 
-#include "wx/wasm/private.h"
 #include "wx/wasm/private/display.h"
 
 #include <emscripten.h>

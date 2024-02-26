@@ -8,6 +8,8 @@
 
 #include "wx/wxprec.h"
 
+#include <cmath>
+
 #include "wx/dc.h"
 #include "wx/dcclient.h"
 #include "wx/dcmemory.h"
@@ -192,6 +194,11 @@ public :
 
     virtual ~wxWasmBitmapData() {}
 
+    const wxBitmap& GetBitmap() const
+    {
+        return m_bitmap;
+    }
+
     virtual void* GetNativeBitmap() const wxOVERRIDE
     {
         wxFAIL_MSG(wxT("GetNativeBitmap is not implemented"));
@@ -204,83 +211,160 @@ private:
     wxDECLARE_NO_COPY_CLASS(wxWasmBitmapData);
 };
 
-class wxWasmMatrixData : public wxGraphicsMatrixData
-{
-public :
-    wxWasmMatrixData(wxGraphicsRenderer* renderer) :
-       wxGraphicsMatrixData(renderer) {}
+class wxWasmMatrixData : public wxGraphicsMatrixData {
+public:
+    wxWasmMatrixData(wxGraphicsRenderer* renderer)
+    : wxGraphicsMatrixData(renderer)
+    {
+        SetIdentity();
+    }
 
     virtual ~wxWasmMatrixData() {}
 
     virtual wxGraphicsObjectRefData* Clone() const wxOVERRIDE
     {
-        return new wxWasmMatrixData(m_renderer);
+        wxWasmMatrixData* clone = new wxWasmMatrixData(m_renderer);
+        std::copy(&m_matrix[0][0], &m_matrix[0][0] + 3*3, &clone->m_matrix[0][0]);
+        return clone;
     }
 
-    virtual void Concat(const wxGraphicsMatrixData *WXUNUSED(t)) wxOVERRIDE
+    virtual void Concat(const wxGraphicsMatrixData* t) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Concat is not implemented"));
+        const wxWasmMatrixData* other = dynamic_cast<const wxWasmMatrixData*>(t);
+        wxDouble result[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
+
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int j = 0; j < 3; ++j)
+            {
+                for (int k = 0; k < 3; ++k)
+                {
+                    result[i][j] += m_matrix[i][k] * other->m_matrix[k][j];
+                }
+            }
+        }
+
+        std::copy(&result[0][0], &result[0][0] + 3*3, &m_matrix[0][0]);
     }
 
-    virtual void Set(wxDouble WXUNUSED(a)=1.0, wxDouble WXUNUSED(b)=0.0, wxDouble WXUNUSED(c)=0.0, wxDouble WXUNUSED(d)=1.0,
-         wxDouble WXUNUSED(tx)=0.0, wxDouble WXUNUSED(ty)=0.0) wxOVERRIDE
+    virtual void Set(wxDouble a=1.0, wxDouble b=0.0, wxDouble c=0.0, wxDouble d=1.0, wxDouble tx=0.0, wxDouble ty=0.0) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Set is not implemented"));
+        m_matrix[0][0] = a;
+        m_matrix[0][1] = b;
+        m_matrix[0][2] = 0;
+        m_matrix[1][0] = c;
+        m_matrix[1][1] = d;
+        m_matrix[1][2] = 0;
+        m_matrix[2][0] = tx;
+        m_matrix[2][1] = ty;
+        m_matrix[2][2] = 1;
     }
 
-    virtual void Get(wxDouble* WXUNUSED(a)=NULL, wxDouble* WXUNUSED(b)=NULL,  wxDouble* WXUNUSED(c)=NULL,
-                     wxDouble* WXUNUSED(d)=NULL, wxDouble* WXUNUSED(tx)=NULL, wxDouble* WXUNUSED(ty)=NULL) const wxOVERRIDE
+    virtual void Get(wxDouble* a=NULL, wxDouble* b=NULL, wxDouble* c=NULL, wxDouble* d=NULL, wxDouble* tx=NULL, wxDouble* ty=NULL) const wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Get is not implemented"));
+        if (a) *a = m_matrix[0][0];
+        if (b) *b = m_matrix[0][1];
+        if (c) *c = m_matrix[1][0];
+        if (d) *d = m_matrix[1][1];
+        if (tx) *tx = m_matrix[2][0];
+        if (ty) *ty = m_matrix[2][1];
     }
 
-    virtual void Invert() wxOVERRIDE
-    {
-        wxFAIL_MSG(wxT("Invert is not implemented"));
+    virtual void Invert() wxOVERRIDE {
+        // Calculate the determinant of the matrix
+        wxDouble det = m_matrix[0][0] * (m_matrix[1][1] * m_matrix[2][2] - m_matrix[2][1] * m_matrix[1][2]) -
+                       m_matrix[0][1] * (m_matrix[1][0] * m_matrix[2][2] - m_matrix[1][2] * m_matrix[2][0]) +
+                       m_matrix[0][2] * (m_matrix[1][0] * m_matrix[2][1] - m_matrix[1][1] * m_matrix[2][0]);
+
+        if (det == 0)
+        {
+            // The matrix is not invertible (singular matrix).
+            return;
+        }
+
+        // Calculate the inverse of the matrix
+        wxDouble invDet = 1.0 / det;
+        wxDouble inverse[3][3];
+
+        inverse[0][0] =  (m_matrix[1][1] * m_matrix[2][2] - m_matrix[2][1] * m_matrix[1][2]) * invDet;
+        inverse[0][1] = -(m_matrix[0][1] * m_matrix[2][2] - m_matrix[0][2] * m_matrix[2][1]) * invDet;
+        inverse[0][2] =  (m_matrix[0][1] * m_matrix[1][2] - m_matrix[0][2] * m_matrix[1][1]) * invDet;
+        inverse[1][0] = -(m_matrix[1][0] * m_matrix[2][2] - m_matrix[1][2] * m_matrix[2][0]) * invDet;
+        inverse[1][1] =  (m_matrix[0][0] * m_matrix[2][2] - m_matrix[0][2] * m_matrix[2][0]) * invDet;
+        inverse[1][2] = -(m_matrix[0][0] * m_matrix[1][2] - m_matrix[1][0] * m_matrix[0][2]) * invDet;
+        inverse[2][0] =  (m_matrix[1][0] * m_matrix[2][1] - m_matrix[2][0] * m_matrix[1][1]) * invDet;
+        inverse[2][1] = -(m_matrix[0][0] * m_matrix[2][1] - m_matrix[2][0] * m_matrix[0][1]) * invDet;
+        inverse[2][2] =  (m_matrix[0][0] * m_matrix[1][1] - m_matrix[1][0] * m_matrix[0][1]) * invDet;
+
+        // Copy the inverse matrix back to m_matrix
+        std::copy(&inverse[0][0], &inverse[0][0] + 3*3, &m_matrix[0][0]);
     }
 
-    virtual bool IsEqual(const wxGraphicsMatrixData* WXUNUSED(t)) const wxOVERRIDE
+    virtual bool IsEqual(const wxGraphicsMatrixData* t) const wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("IsEqual is not implemented"));
-        return false;
+        const wxWasmMatrixData* other = dynamic_cast<const wxWasmMatrixData*>(t);
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int j = 0; j < 3; ++j)
+            {
+                if (m_matrix[i][j] != other->m_matrix[i][j])
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     virtual bool IsIdentity() const wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("IsIdentity is not implemented"));
-        return false;
+        return m_matrix[0][0] == 1.0 && m_matrix[0][1] == 0.0 && m_matrix[1][0] == 0.0 && m_matrix[1][1] == 1.0 &&
+               m_matrix[2][0] == 0.0 && m_matrix[2][1] == 0.0 && m_matrix[2][2] == 1.0;
     }
 
-    virtual void Translate(wxDouble WXUNUSED(dx), wxDouble WXUNUSED(dy)) wxOVERRIDE
+    virtual void Translate(wxDouble dx, wxDouble dy) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Translate is not implemented"));
+        Set(1, 0, 0, 1, dx, dy);
     }
 
-    virtual void Scale(wxDouble WXUNUSED(xScale), wxDouble WXUNUSED(yScale)) wxOVERRIDE
+    virtual void Scale(wxDouble xScale, wxDouble yScale) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Scale is not implemented"));
+        Set(xScale, 0, 0, yScale, 0, 0);
     }
 
-    virtual void Rotate(wxDouble WXUNUSED(angle)) wxOVERRIDE
+    virtual void Rotate(wxDouble angle) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Rotate is not implemented"));
+        Set(std::cos(angle), -std::sin(angle), std::sin(angle), std::cos(angle), 0, 0);
     }
 
-    virtual void TransformPoint(wxDouble *WXUNUSED(x), wxDouble *WXUNUSED(y)) const wxOVERRIDE
+    virtual void TransformPoint(wxDouble* x, wxDouble* y) const wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("TransformPoint is not implemented"));
+        wxDouble tx = *x * m_matrix[0][0] + *y * m_matrix[1][0] + m_matrix[2][0];
+        wxDouble ty = *x * m_matrix[0][1] + *y * m_matrix[1][1] + m_matrix[2][1];
+        *x = tx;
+        *y = ty;
     }
 
-    virtual void TransformDistance(wxDouble *WXUNUSED(dx), wxDouble *WXUNUSED(dy)) const wxOVERRIDE
+    virtual void TransformDistance(wxDouble* dx, wxDouble* dy) const wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("TransformDistance is not implemented"));
+        wxDouble tdx = *dx * m_matrix[0][0] + *dy * m_matrix[1][0];
+        wxDouble tdy = *dx * m_matrix[0][1] + *dy * m_matrix[1][1];
+        *dx = tdx;
+        *dy = tdy;
     }
 
     virtual void* GetNativeMatrix() const wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("GetNativeMatrix is not implemented"));
         return NULL;
     }
+
+private:
+    void SetIdentity()
+    {
+        Set();
+    }
+
+    wxDouble m_matrix[3][3];
 };
 
 class wxWasmFontData : public wxGraphicsObjectRefData
@@ -483,45 +567,53 @@ public:
     wxWasmGraphicsContext(wxGraphicsRenderer* renderer, const wxWindowDC& dc)
        : wxGraphicsContext(renderer)
     {
-      InitFromDC(dc);
+        InitFromDC(dc);
     }
 
     wxWasmGraphicsContext(wxGraphicsRenderer* renderer, const wxMemoryDC& dc)
        : wxGraphicsContext(renderer)
     {
-      InitFromDC(dc);
+        InitFromDC(dc);
     }
 
     void InitFromDC(const wxDC& dc)
     {
-      m_jsId = reinterpret_cast<int>(dc.GetHandle());
+        m_jsId = reinterpret_cast<int>(dc.GetHandle());
     }
 
     virtual void PushState() wxOVERRIDE
     {
-        printf("PushState is not implemented\n");
-        wxFAIL_MSG("PushState is not implemented");
+        EM_ASM({
+          pushState($0);
+        }, GetJavascriptId());
     }
 
     virtual void PopState() wxOVERRIDE
     {
-        printf("PopState is not implemented\n");
-        wxFAIL_MSG(wxT("PopState is not implemented"));
+        EM_ASM({
+          popState($0);
+        }, GetJavascriptId());
     }
 
-    virtual void Clip(const wxRegion& WXUNUSED(region)) wxOVERRIDE
+    virtual void Clip(const wxRegion& region) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Clip is not implemented"));
+        // TODO: implement for non-rectangular regions
+        wxRect rect = region.GetBox();
+        Clip(rect.x, rect.y, rect.width, rect.height);
     }
 
-    virtual void Clip(wxDouble WXUNUSED(x), wxDouble WXUNUSED(y), wxDouble WXUNUSED(w), wxDouble WXUNUSED(h)) wxOVERRIDE
+    virtual void Clip(wxDouble x, wxDouble y, wxDouble w, wxDouble h) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Clip is not implemented"));
+        EM_ASM({
+            clipRect($0, $1, $2, $3, $4);
+        }, GetJavascriptId(), x, y, w, h);
     }
 
     virtual void ResetClip() wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("ResetClip is not implemented"));
+        EM_ASM({
+            destroyClip($0);
+        }, GetJavascriptId());
     }
 
     virtual void GetClipBox(wxDouble* WXUNUSED(x), wxDouble* WXUNUSED(y), wxDouble* WXUNUSED(w), wxDouble* WXUNUSED(h)) wxOVERRIDE
@@ -563,29 +655,47 @@ public:
         wxFAIL_MSG(wxT("EndLayer is not implemented"));
     }
 
-    virtual void Translate(wxDouble WXUNUSED(dx), wxDouble WXUNUSED(dy)) wxOVERRIDE
+    virtual void Translate(wxDouble dx, wxDouble dy) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Translate is not implemented"));
+        EM_ASM({
+          translate($0, $1, $2);
+        }, GetJavascriptId(), dx, dy);
     }
 
-    virtual void Scale(wxDouble WXUNUSED(xScale), wxDouble WXUNUSED(yScale)) wxOVERRIDE
+    virtual void Scale(wxDouble xScale, wxDouble yScale) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Scale is not implemented"));
+        EM_ASM({
+          scale($0, $1, $2);
+        }, GetJavascriptId(), xScale, yScale);
     }
 
-    virtual void Rotate(wxDouble WXUNUSED(angle)) wxOVERRIDE
+    virtual void Rotate(wxDouble angle) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("Rotate is not implemented"));
+        EM_ASM({
+          scale($0, $1);
+        }, GetJavascriptId(), angle);
     }
 
-    virtual void ConcatTransform(const wxGraphicsMatrix& WXUNUSED(matrix)) wxOVERRIDE
+    virtual void ConcatTransform(const wxGraphicsMatrix& matrix) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("ConcatTransform is not implemented"));
+        double a, b, c, d, tx, ty;
+        matrix.Get(&a, &b, &c, &d, &tx, &ty);
+
+        // b and c are intentionally swapped
+        EM_ASM({
+          transform($0, $1, $2, $3, $5, $5, $6);
+        }, GetJavascriptId(), a, c, b, d, tx, ty);
     }
 
-    virtual void SetTransform(const wxGraphicsMatrix& WXUNUSED(matrix)) wxOVERRIDE
+    virtual void SetTransform(const wxGraphicsMatrix& matrix) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("SetTransform is not implemented"));
+        double a, b, c, d, tx, ty;
+        matrix.Get(&a, &b, &c, &d, &tx, &ty);
+
+        // b and c are intentionally swapped
+        EM_ASM({
+          setTransform($0, $1, $2, $3, $5, $5, $6);
+        }, GetJavascriptId(), a, c, b, d, tx, ty);
     }
 
     virtual wxGraphicsMatrix GetTransform() const wxOVERRIDE
@@ -607,34 +717,54 @@ public:
     virtual void SetBrush(const wxGraphicsBrush& brush) wxOVERRIDE
     {
         wxGraphicsContext::SetBrush(brush);
-        if (!m_brush.IsNull()) {
+        if (!m_brush.IsNull())
+        {
             SetBrushForGraphicsContext(GetWXBrush(), GetJavascriptId());
+        }
+    }
+
+    virtual void SetFont(const wxGraphicsFont& font) wxOVERRIDE
+    {
+        wxGraphicsContext::SetFont(font);
+        if (!m_font.IsNull())
+        {
+            const wxFont& font = GetWXFont();
+            wxString fontInfoDesc = font.GetNativeFontInfoDesc();
+            const char *fontString = fontInfoDesc.utf8_str();
+
+            // TODO: set underline and strikethrough when context supports textDecoration attribute
+            EM_ASM({
+                setFont($0, UTF8ToString($1));
+            }, GetJavascriptId(), fontString);
         }
     }
 
     virtual void StrokePath(const wxGraphicsPath& path) wxOVERRIDE
     {
-        if (!m_pen.IsNull() && GetWXPen().IsNonTransparent()) {
+        if (!m_pen.IsNull() && GetWXPen().IsNonTransparent())
+        {
             const wxWasmGraphicsPathData* pathData = static_cast<const wxWasmGraphicsPathData*>(path.GetPathData());
             const std::vector<double>& commandBuffer = pathData->GetCommandBuffer();
             EM_ASM({
-                drawPath($0, $1, $2, false, true);
+                drawPath($0, $1, $2, true, false, true);
             }, GetJavascriptId(),
                commandBuffer.size(),
                commandBuffer.data());
         }
     }
 
-    virtual void FillPath(const wxGraphicsPath& path, wxPolygonFillMode WXUNUSED(fillStyle) = wxODDEVEN_RULE) wxOVERRIDE
+    virtual void FillPath(const wxGraphicsPath& path, wxPolygonFillMode fillStyle = wxODDEVEN_RULE) wxOVERRIDE
     {
-        if (!m_brush.IsNull() && GetWXBrush().IsNonTransparent()) {
+        if (!m_brush.IsNull() && GetWXBrush().IsNonTransparent())
+        {
             const wxWasmGraphicsPathData* pathData = static_cast<const wxWasmGraphicsPathData*>(path.GetPathData());
             const std::vector<double>& commandBuffer = pathData->GetCommandBuffer();
             EM_ASM({
-                drawPath($0, $1, $2, true, false);
+                drawPath($0, $1, $2, $3, true, false);
             }, GetJavascriptId(),
                commandBuffer.size(),
-               commandBuffer.data());
+               commandBuffer.data(),
+               fillStyle == wxODDEVEN_RULE);
         }
     }
 
@@ -643,23 +773,47 @@ public:
         bool fill = !m_brush.IsNull() && GetWXBrush().IsNonTransparent();
         bool stroke = !m_pen.IsNull() && GetWXPen().IsNonTransparent();
 
-        if (fill || stroke) {
+        if (fill || stroke)
+        {
             const wxWasmGraphicsPathData* pathData = static_cast<const wxWasmGraphicsPathData*>(path.GetPathData());
             const std::vector<double>& commandBuffer = pathData->GetCommandBuffer();
             EM_ASM({
-                drawPath($0, $1, $2, $3, 4);
+                drawPath($0, $1, $2, $3, $4, $5);
             }, GetJavascriptId(),
                commandBuffer.size(),
                commandBuffer.data(),
+               fillStyle == wxODDEVEN_RULE,
                fill,
                stroke);
         }
     }
 
-    virtual void GetTextExtent(const wxString &WXUNUSED(text), wxDouble *WXUNUSED(width), wxDouble *WXUNUSED(height),
-          wxDouble *WXUNUSED(descent) = NULL, wxDouble *WXUNUSED(externalLeading) = NULL) const wxOVERRIDE
+    virtual void GetTextExtent(const wxString &text, wxDouble *width, wxDouble *height,
+          wxDouble *descent = NULL, wxDouble *externalLeading = NULL) const wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("GetTextExtent is not implemented"));
+        if (!m_font.IsNull())
+        {
+            const wxFont& font = GetWXFont();
+            wxCoord w, h, d, e;
+
+            font.GetTextExtent(text,
+                               width ? &w : NULL,
+                               height ? &h : NULL,
+                               descent ? &d : NULL,
+                               externalLeading ? &e : NULL);
+
+            if (width) *width = w;
+            if (height) *height = h;
+            if (descent) *descent = d;
+            if (externalLeading) *externalLeading = e;
+        }
+        else
+        {
+            if (width) *width = 0;
+            if (height) *height = 0;
+            if (descent) *descent = 0;
+            if (externalLeading) *externalLeading = 0;
+        }
     }
 
     virtual void GetPartialTextExtents(const wxString& WXUNUSED(text), wxArrayDouble& WXUNUSED(widths)) const wxOVERRIDE
@@ -667,19 +821,34 @@ public:
         wxFAIL_MSG(wxT("GetPartialTextExtents is not implemented"));
     }
 
-    virtual void DrawBitmap(const wxGraphicsBitmap &WXUNUSED(bmp), wxDouble WXUNUSED(x), wxDouble WXUNUSED(y), wxDouble WXUNUSED(w), wxDouble WXUNUSED(h)) wxOVERRIDE
+    virtual void DrawBitmap(const wxGraphicsBitmap &bmp,
+                            wxDouble x, wxDouble y,
+                            wxDouble w, wxDouble h) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("DrawBitmap is not implemented"));
+        if (!bmp.IsNull())
+        {
+            const wxWasmBitmapData* data = static_cast<const wxWasmBitmapData*>(bmp.GetRefData());
+            const wxBitmap& bitmap = data->GetBitmap();
+            DrawBitmap(bitmap, x, y, w, h);
+        }
     }
 
-    virtual void DrawBitmap(const wxBitmap &WXUNUSED(bmp), wxDouble WXUNUSED(x), wxDouble WXUNUSED(y), wxDouble WXUNUSED(w), wxDouble WXUNUSED(h)) wxOVERRIDE
+    virtual void DrawBitmap(const wxBitmap &bitmap,
+                            wxDouble x, wxDouble y,
+                            wxDouble w, wxDouble h) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("DrawBitmap is not implemented"));
+        bitmap.SyncToJs();
+
+        EM_ASM({
+            drawBitmap($0, $1, $2, $3);
+        }, GetJavascriptId(), bitmap.GetJavascriptId(), x, y, w, h);
     }
 
-    virtual void DrawIcon(const wxIcon &WXUNUSED(icon), wxDouble WXUNUSED(x), wxDouble WXUNUSED(y), wxDouble WXUNUSED(w), wxDouble WXUNUSED(h)) wxOVERRIDE
+    virtual void DrawIcon(const wxIcon &icon, wxDouble x, wxDouble y, wxDouble w, wxDouble h) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("DrawIcon is not implemented"));
+        wxBitmap bitmap;
+        bitmap.CopyFromIcon(icon);
+        DrawBitmap(bitmap, x, y, w, h);
     }
 
     virtual void DrawRectangle(wxDouble x, wxDouble y, wxDouble w, wxDouble h) wxOVERRIDE
@@ -709,9 +878,25 @@ public:
     }
 
 protected:
-    virtual void DoDrawText(const wxString& WXUNUSED(str), wxDouble WXUNUSED(x), wxDouble WXUNUSED(y)) wxOVERRIDE
+    virtual void DoDrawText(const wxString& str, wxDouble x, wxDouble y) wxOVERRIDE
     {
-        wxFAIL_MSG(wxT("DoDrawText is not implemented"));
+        if (!m_font.IsNull())
+        {
+            const wxWasmFontData* fontData =
+                static_cast<const wxWasmFontData*>(m_font.GetRefData());
+            const wxColour& textColor = fontData->GetColor();
+
+            const char* s = str.utf8_str();
+
+            wxDouble textHeight;
+            GetTextExtent(str, NULL, &textHeight);
+
+            y += textHeight * (5.0 / 6.0);
+
+            EM_ASM({
+                drawText($0, UTF8ToString($1), $2, $3, $4);
+            }, GetJavascriptId(), s, x, y, textColor.GetRGBA());
+        }
     }
 
     inline const wxBrush& GetWXBrush() const {
@@ -724,6 +909,12 @@ protected:
         wxASSERT(!m_pen.IsNull());
         wxWasmPenData* data = static_cast<wxWasmPenData*>(m_pen.GetRefData());
         return data->GetPen();
+    }
+
+    inline const wxFont& GetWXFont() const {
+        wxASSERT(!m_font.IsNull());
+        wxWasmFontData* data = static_cast<wxWasmFontData*>(m_font.GetRefData());
+        return data->GetFont();
     }
 
     inline int GetJavascriptId() const { return m_jsId; }
@@ -741,13 +932,11 @@ public:
 
     virtual wxGraphicsContext* CreateContext(const wxWindowDC& dc) wxOVERRIDE
     {
-        printf("CreateContext\n");
         return new wxWasmGraphicsContext(this, dc);
     }
 
     virtual wxGraphicsContext* CreateContext(const wxMemoryDC& dc) wxOVERRIDE
     {
-        printf("CreateContext\n");
         return new wxWasmGraphicsContext(this, dc);
     }
 
@@ -845,19 +1034,26 @@ public:
         return font;
     }
 
-    virtual wxGraphicsFont CreateFont(double WXUNUSED(sizeInPixels),
-        const wxString& WXUNUSED(facename),
-        int WXUNUSED(flags) = wxFONTFLAG_DEFAULT,
-        const wxColour& WXUNUSED(col) = *wxBLACK) wxOVERRIDE {
-        wxFAIL_MSG(wxT("CreateFont is not implemented"));
+    virtual wxGraphicsFont CreateFont(double sizeInPixels,
+        const wxString& facename,
+        int flags = wxFONTFLAG_DEFAULT,
+        const wxColour& col = *wxBLACK) wxOVERRIDE {
+        wxFont wxfont(wxFontInfo(sizeInPixels).FaceName(facename).AllFlags(flags));
+
+        wxGraphicsFont font;
+        font.SetRefData(new wxWasmFontData(this, wxfont, col));
         return wxGraphicsFont();
     }
 
-    virtual wxGraphicsFont CreateFontAtDPI(const wxFont& WXUNUSED(font),
+    virtual wxGraphicsFont CreateFontAtDPI(const wxFont& wxfont,
                                            const wxRealPoint& WXUNUSED(dpi),
-                                           const wxColour& WXUNUSED(col)) wxOVERRIDE {
-        wxFAIL_MSG(wxT("CreateFontAtDPI is not implemented"));
-        return wxGraphicsFont();
+                                           const wxColour& col) wxOVERRIDE {
+        wxGraphicsFont font;
+        if (wxfont.IsOk())
+        {
+            font.SetRefData(new wxWasmFontData(this, wxfont, col));
+        }
+        return font;
     }
 
     // create a native bitmap representation
@@ -900,10 +1096,12 @@ public:
         return wxEmptyString;
     }
 
-    virtual void GetVersion(int *WXUNUSED(major),
-                            int *WXUNUSED(minor),
-                            int *WXUNUSED(micro)) const wxOVERRIDE {
-        wxFAIL_MSG(wxT("GetVersion is not implemented"));
+    virtual void GetVersion(int *major,
+                            int *minor,
+                            int *micro) const wxOVERRIDE {
+        if (major) *major = 1;
+        if (minor) *minor = 0;
+        if (micro) *micro = 0;
     }
 
     wxDECLARE_DYNAMIC_CLASS_NO_COPY(wxWasmGraphicsRenderer);

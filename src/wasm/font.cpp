@@ -238,13 +238,12 @@ void wxFontRefData::GetTextExtent(const wxString &string,
                                   wxCoord *descent,
                                   wxCoord *externalLeading) const
 {
-    wxString fontInfoDesc = m_nativeFontInfo.ToString();
-    const char *fontString = fontInfoDesc.utf8_str();
-
-    const char *s = string.utf8_str();
-
     if (x != NULL)
     {
+        wxString fontInfoDesc = m_nativeFontInfo.ToString();
+        const char *fontString = fontInfoDesc.utf8_str();
+        const char *s = string.utf8_str();
+
         *x = EM_ASM_INT({
             return measureText(UTF8ToString($0), UTF8ToString($1));
         }, s, fontString);

@@ -441,13 +441,13 @@ void wxWasmDCImpl::DoDrawText(const wxString& text, wxCoord x, wxCoord y)
     wxCoord devX = LogicalToDeviceDoubleX(x);
     wxCoord devY = LogicalToDeviceDoubleY(y);
 
-    wxCoord textWidth;
     wxCoord textHeight;
-
-    DoGetTextExtent(text, &textWidth, &textHeight);
 
     if (m_backgroundMode == wxSOLID && m_textBackgroundColour.Alpha() != 0)
     {
+        wxCoord textWidth;
+        DoGetTextExtent(text, &textWidth, &textHeight);
+
         wxBrush saveBrush = m_brush;
         SetBrush(m_textBackgroundColour);
 
@@ -462,6 +462,10 @@ void wxWasmDCImpl::DoDrawText(const wxString& text, wxCoord x, wxCoord y)
            false);
 
         SetBrush(saveBrush);
+    }
+    else
+    {
+        DoGetTextExtent(text, NULL, &textHeight);
     }
 
     wxCoord textY = devY + textHeight * (5.0 / 6.0);

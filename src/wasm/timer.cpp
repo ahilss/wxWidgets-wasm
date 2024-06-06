@@ -66,11 +66,12 @@ void wxWasmTimerImpl::ScheduleNextInterval()
 {
     int intervalMs = m_timer->GetInterval();
 
-    m_deadlineMs += intervalMs;
+    wxLongLong curTimeMs = wxGetUTCTimeMillis();
 
-    int timeLeftMs = (m_deadlineMs - wxGetUTCTimeMillis()).ToLong();
-    timeLeftMs = wxMax(timeLeftMs, 0);
-    timeLeftMs = wxMin(timeLeftMs, intervalMs);
+    int timeLeftMs = (m_deadlineMs + intervalMs - curTimeMs).ToLong();
+    timeLeftMs = wxClip(timeLeftMs, 0, intervalMs);
+
+    m_deadlineMs = curTimeMs + timeLeftMs;
 
     ScheduleTimerCallback(timeLeftMs, m_callbackFunc);
 }

@@ -91,10 +91,10 @@ int wxGUIEventLoop::DoRun()
         wxWindow *topWindow = wxTopLevelWindows.front();
 
         int width = EM_ASM_INT({
-            return window.innerWidth;
+            return mainWindow.clientWidth;
         });
         int height = EM_ASM_INT({
-            return window.innerHeight - mainWindow.offsetTop;
+            return mainWindow.clientHeight;
         });
         topWindow->SetSize(0, 0, width, height);
         topWindow->Refresh();

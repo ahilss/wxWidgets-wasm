@@ -582,10 +582,13 @@ EM_BOOL ResizeCallback(int WXUNUSED(eventType),
 {
     //printf("ResizeCallback: %d %d\n", event->windowInnerWidth, event->windowInnerHeight);
     wxApp* app = static_cast<wxApp*>(userData);
-    int offset = EM_ASM_INT({
-        return mainWindow.offsetTop;
+    int width = EM_ASM_INT({
+        return mainWindow.clientWidth;
     });
-    wxSize size(emscriptenEvent->windowInnerWidth, emscriptenEvent->windowInnerHeight - offset);
+    int height = EM_ASM_INT({
+        return mainWindow.clientHeight;
+    });
+    wxSize size(width, height);
     wxSizeEvent event(size);
 
     app->HandleSizeEvent(event);

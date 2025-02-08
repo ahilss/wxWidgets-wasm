@@ -19,6 +19,8 @@
 #include "wx/nonownedwnd.h"
 #include "wx/wasm/private/display.h"
 
+#include <emscripten.h>
+
 #define TRACE_WINDOW wxT("window")
 #define TRACE_PAINT wxT("paint")
 
@@ -631,6 +633,12 @@ void wxWindowWasm::DoEnable(bool enable)
 void wxWindowWasm::DoCaptureMouse()
 {
     gs_captureWindow = this;
+
+    EM_ASM({
+        if (typeof onCaptureMouse !== 'undefined') {
+            onCaptureMouse(true);
+        }
+    });
 }
 
 void wxWindowWasm::DoReleaseMouse()
@@ -638,6 +646,12 @@ void wxWindowWasm::DoReleaseMouse()
     wxASSERT_MSG(gs_captureWindow == this, wxT("attempt to release mouse, but this window hasn't captured it"));
 
     gs_captureWindow = NULL;
+
+    EM_ASM({
+        if (typeof onCaptureMouse !== 'undefined') {
+            onCaptureMouse(false);
+        }
+    });
 }
 
 void wxWindowWasm::DoThaw()

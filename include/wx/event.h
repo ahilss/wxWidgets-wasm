@@ -3663,6 +3663,8 @@ public:
     // needed normally).
     bool ProcessEventLocally(wxEvent& event);
 
+    virtual int GetPendingEventCount() const;
+
     // Schedule the given event to be processed later. It takes ownership of
     // the event pointer, i.e. it will be deleted later. This is safe to call
     // from multiple threads although you still need to ensure that wxString
@@ -4016,7 +4018,7 @@ protected:
 
 #if wxUSE_THREADS
     // critical section protecting m_pendingEvents
-    wxCriticalSection m_pendingEventsLock;
+    mutable wxCriticalSection m_pendingEventsLock;
 #endif // wxUSE_THREADS
 
     // Is event handler enabled?

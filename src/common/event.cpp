@@ -1271,6 +1271,15 @@ bool wxEvtHandler::ProcessThreadEvent(const wxEvent& event)
 
 #endif // wxUSE_THREADS
 
+int wxEvtHandler::GetPendingEventCount() const
+{
+    wxENTER_CRIT_SECT( m_pendingEventsLock );
+    int count = m_pendingEvents ? m_pendingEvents->GetCount() : 0;
+    wxLEAVE_CRIT_SECT( m_pendingEventsLock );
+
+    return count;
+}
+
 void wxEvtHandler::QueueEvent(wxEvent *event)
 {
     wxCHECK_RET( event, "NULL event can't be posted" );

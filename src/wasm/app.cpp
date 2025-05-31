@@ -566,6 +566,7 @@ EM_BOOL WheelCallback(int WXUNUSED(eventType),
 
     if (EmscriptenWheelEventToWXEvent(*emscriptenEvent, wxHORIZONTAL, &event))
     {
+        app->HandleMouseWheelEvent(&event);
     }
 
     if (EmscriptenWheelEventToWXEvent(*emscriptenEvent, wxVERTICAL, &event))

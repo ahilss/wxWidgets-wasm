@@ -164,8 +164,8 @@ bool EmscriptenWheelEventToWXEvent(const EmscriptenWheelEvent &emscriptenEvent,
                                    wxOrientation orientation,
                                    wxMouseEvent *mouseEvent)
 {
-    float delta = orientation == wxHORIZONTAL ? delta = emscriptenEvent.deltaX
-                  : delta = -emscriptenEvent.deltaY;
+    float delta = orientation == wxHORIZONTAL ? emscriptenEvent.deltaX
+                                              : -emscriptenEvent.deltaY;
 
     if (delta == 0)
     {

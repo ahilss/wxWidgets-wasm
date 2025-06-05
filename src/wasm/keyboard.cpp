@@ -265,6 +265,10 @@ bool InitKeyEvent(int emscriptenEventType,
     else if (!domKeyCode.empty())
     {
         event->m_keyCode = DOMKeyCodeToWXKeyCode(domKeyCode.c_str());
+        if (event->m_keyCode == WXK_NONE)
+        {
+            return false;
+        }
     }
     else
     {

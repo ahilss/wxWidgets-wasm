@@ -280,7 +280,10 @@ void wxWindowWasm::PaintSelf()
     //printf("PaintSelf: %p %d %d %d %d\n",
     //       this, r.GetX(), r.GetY(), r.GetWidth(), r.GetHeight());
 
-    EraseBackgroundWindow();
+    if (GetBackgroundStyle() != wxBG_STYLE_PAINT)
+    {
+        EraseBackgroundWindow();
+    }
 
     if (GetClientRect() != GetRect())
     {

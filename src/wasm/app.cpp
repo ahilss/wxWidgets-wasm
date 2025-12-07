@@ -34,7 +34,8 @@ void RegisterEmscriptenCallbacks(wxApp* app);
 IMPLEMENT_DYNAMIC_CLASS(wxApp, wxAppBase)
 
 wxApp::wxApp()
-    : m_display(new wxWasmDisplay())
+    : m_display(new wxWasmDisplay()),
+      m_animationFrame(false)
 {
     printf("Creating app\n");
 

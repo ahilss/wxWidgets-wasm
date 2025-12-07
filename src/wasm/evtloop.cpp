@@ -22,8 +22,10 @@ extern "C" {
 
         if (wxTheApp)
         {
+            wxTheApp->SetAnimationFrame(true);
             wxTheApp->ProcessPendingEvents();
             wxTheApp->Paint();
+            wxTheApp->SetAnimationFrame(false);
             if (counter++ % 3 == 0)
             {
                 wxTheApp->ProcessIdle();

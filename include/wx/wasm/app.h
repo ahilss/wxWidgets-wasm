@@ -46,6 +46,9 @@ public:
     void HandleActivateEvent(wxActivateEvent *event);
     void HandleCloseEvent(wxCloseEvent* event);
 
+    inline bool IsAnimationFrame() const { return m_animationFrame; }
+    inline void SetAnimationFrame(bool enable) { m_animationFrame = enable; }
+
 protected:
     void SetKeyPressed(long keyCode, bool pressed);
 
@@ -58,7 +61,7 @@ private:
     wxDECLARE_DYNAMIC_CLASS(wxApp);
 
     // Display
-    wxWasmDisplay *m_display; 
+    wxWasmDisplay *m_display;
 
     // Keyboard
     WX_DECLARE_HASH_SET(long, wxIntegerHash, wxIntegerEqual, KeyCodeSet);
@@ -66,6 +69,8 @@ private:
 
     // Mouse
     wxMouseState m_mouseState;
+
+    bool m_animationFrame;
 
     friend class wxDropSource;
 };

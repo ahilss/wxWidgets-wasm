@@ -519,8 +519,8 @@ wxImage wxBitmap::ConvertToImage() const
 {
     wxCHECK_MSG(IsOk(), wxNullImage, wxT("invalid bitmap"));
 
-    const int width = GetWidth();
-    const int height = GetHeight();
+    const int width = GetScaledWidth();
+    const int height = GetScaledHeight();
     const int depth = GetDepth();
     const bool hasAlpha = HasAlpha();
 

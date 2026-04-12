@@ -525,11 +525,17 @@ public:
 
     virtual void AddEllipse( wxDouble x, wxDouble y, wxDouble w, wxDouble h) wxOVERRIDE
     {
-        m_commandBuffer.push_back(PATH_COMMAND_ELLIPSE);
-        m_commandBuffer.push_back(x);
-        m_commandBuffer.push_back(y);
-        m_commandBuffer.push_back(w / 2.0);
-        m_commandBuffer.push_back(h / 2.0);
+        if (w > 0.0 && h > 0.0)
+        {
+            const wxDouble rx = w / 2.0;
+            const wxDouble ry = h / 2.0;
+
+            m_commandBuffer.push_back(PATH_COMMAND_ELLIPSE);
+            m_commandBuffer.push_back(x + rx);
+            m_commandBuffer.push_back(y + ry);
+            m_commandBuffer.push_back(rx);
+            m_commandBuffer.push_back(ry);
+        }
     }
 
     virtual void AddRoundedRectangle( wxDouble x, wxDouble y, wxDouble w, wxDouble h, wxDouble radius) wxOVERRIDE
@@ -577,6 +583,7 @@ private:
     wxWasmGraphicsPathData(const wxWasmGraphicsPathData& rhs)
         : wxWasmGraphicsPathData(rhs.GetRenderer())
     {
+        m_commandBuffer = rhs.m_commandBuffer;
     }
 
     std::vector<double> m_commandBuffer;

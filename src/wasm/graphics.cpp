@@ -231,20 +231,8 @@ public:
     virtual void Concat(const wxGraphicsMatrixData* t) wxOVERRIDE
     {
         const wxWasmMatrixData* other = dynamic_cast<const wxWasmMatrixData*>(t);
-        wxDouble result[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
-
-        for (int i = 0; i < 3; ++i)
-        {
-            for (int j = 0; j < 3; ++j)
-            {
-                for (int k = 0; k < 3; ++k)
-                {
-                    result[i][j] += m_matrix[i][k] * other->m_matrix[k][j];
-                }
-            }
-        }
-
-        std::copy(&result[0][0], &result[0][0] + 3*3, &m_matrix[0][0]);
+        wxASSERT(other);
+        Concat(other->m_matrix);
     }
 
     virtual void Set(wxDouble a=1.0, wxDouble b=0.0, wxDouble c=0.0, wxDouble d=1.0, wxDouble tx=0.0, wxDouble ty=0.0) wxOVERRIDE
@@ -324,17 +312,32 @@ public:
 
     virtual void Translate(wxDouble dx, wxDouble dy) wxOVERRIDE
     {
-        Set(1, 0, 0, 1, dx, dy);
+        wxDouble matrix[3][3] = {
+            {1.0, 0.0, 0.0},
+            {0.0, 1.0, 0.0},
+            {dx, dy, 1.0}
+        };
+        Concat(matrix);
     }
 
     virtual void Scale(wxDouble xScale, wxDouble yScale) wxOVERRIDE
     {
-        Set(xScale, 0, 0, yScale, 0, 0);
+        wxDouble matrix[3][3] = {
+            {xScale, 0.0, 0.0},
+            {0.0, yScale, 0.0},
+            {0.0, 0.0, 1.0}
+        };
+        Concat(matrix);
     }
 
     virtual void Rotate(wxDouble angle) wxOVERRIDE
     {
-        Set(std::cos(angle), -std::sin(angle), std::sin(angle), std::cos(angle), 0, 0);
+        wxDouble matrix[3][3] = {
+            {std::cos(angle), -std::sin(angle), 0.0},
+            {std::sin(angle), std::cos(angle), 0.0},
+            {0.0, 0.0, 1.0}
+        };
+        Concat(matrix);
     }
 
     virtual void TransformPoint(wxDouble* x, wxDouble* y) const wxOVERRIDE
@@ -359,6 +362,24 @@ public:
     }
 
 private:
+    void Concat(const wxDouble other[3][3])
+    {
+        wxDouble result[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
+
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int j = 0; j < 3; ++j)
+            {
+                for (int k = 0; k < 3; ++k)
+                {
+                    result[i][j] += m_matrix[i][k] * other[k][j];
+                }
+            }
+        }
+
+        std::copy(&result[0][0], &result[0][0] + 3 * 3, &m_matrix[0][0]);
+    }
+
     void SetIdentity()
     {
         Set();

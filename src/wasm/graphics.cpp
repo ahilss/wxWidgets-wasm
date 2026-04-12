@@ -672,7 +672,7 @@ public:
     virtual void Rotate(wxDouble angle) wxOVERRIDE
     {
         EM_ASM({
-          scale($0, $1);
+          rotate($0, $1);
         }, GetJavascriptId(), angle);
     }
 
@@ -683,7 +683,7 @@ public:
 
         // b and c are intentionally swapped
         EM_ASM({
-          transform($0, $1, $2, $3, $5, $5, $6);
+          transform($0, $1, $2, $3, $4, $5, $6);
         }, GetJavascriptId(), a, c, b, d, tx, ty);
     }
 
@@ -694,7 +694,7 @@ public:
 
         // b and c are intentionally swapped
         EM_ASM({
-          setTransform($0, $1, $2, $3, $5, $5, $6);
+          setTransform($0, $1, $2, $3, $4, $5, $6);
         }, GetJavascriptId(), a, c, b, d, tx, ty);
     }
 

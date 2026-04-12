@@ -109,6 +109,9 @@ bool wxNonOwnedWindow::Show(bool show)
 
 void wxNonOwnedWindow::Raise()
 {
+    wxTopLevelWindows.DeleteObject(this);
+    wxTopLevelWindows.Append(this);
+
     EM_ASM({
         raiseWindow($0);
     }, GetCSSId());
@@ -139,6 +142,9 @@ void wxNonOwnedWindow::Lower()
             window->Lower();
         }
     }
+
+    wxTopLevelWindows.DeleteObject(this);
+    wxTopLevelWindows.Insert(this);
 
     EM_ASM({
         lowerWindow($0);

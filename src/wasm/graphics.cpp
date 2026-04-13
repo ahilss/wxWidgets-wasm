@@ -868,7 +868,7 @@ public:
         bitmap.SyncToJs();
 
         EM_ASM({
-            drawBitmap($0, $1, $2, $3);
+            drawBitmap($0, $1, $2, $3, $4, $5);
         }, GetJavascriptId(), bitmap.GetJavascriptId(), x, y, w, h);
     }
 

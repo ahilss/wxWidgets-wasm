@@ -622,7 +622,8 @@ void wxBitmap::SetMask(wxMask *mask)
     delete M_BITMAPDATA->m_mask;
     M_BITMAPDATA->m_mask = NULL;
 
-    if (mask->GetDataSize() != GetScaledWidth() * GetScaledHeight())
+    if (mask != NULL &&
+        mask->GetDataSize() != GetScaledWidth() * GetScaledHeight())
     {
         wxFAIL_MSG("bitmap and mask dimensions must match");
         delete mask;

@@ -9,6 +9,8 @@
 #ifndef _WX_WASM_TOPLEVEL_H_
 #define _WX_WASM_TOPLEVEL_H_
 
+WXDLLIMPEXP_CORE wxNonOwnedWindow *wxGetMainFrameWindow();
+
 //-----------------------------------------------------------------------------
 // wxTopLevelWindowWasm
 //-----------------------------------------------------------------------------

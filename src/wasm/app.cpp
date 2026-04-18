@@ -298,7 +298,7 @@ void wxApp::HandleSizeEvent(const wxSizeEvent &event)
     GetDisplay()->SetScreenSize(newSize);
     GetDisplay()->UpdateScaleFactor();
 
-    wxWindow *topWindow = GetTopWindow();
+    wxWindow *topWindow = wxGetMainFrameWindow();
     if (topWindow != NULL)
     {
         //printf("SetSize %d %d\n", newSize.GetWidth(), newSize.GetHeight());

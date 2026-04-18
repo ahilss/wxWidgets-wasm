@@ -11,7 +11,7 @@
 #include "wx/wasm/dcscreen.h"
 
 #include "wx/app.h"
-#include "wx/nonownedwnd.h"
+#include "wx/toplevel.h"
 #include "wx/wasm/private/display.h"
 
 #include <emscripten.h>
@@ -27,16 +27,19 @@ wxScreenDCImpl::wxScreenDCImpl(wxScreenDC *owner)
 {
     m_contentScaleFactor = wxContentScaleFactor();
 
-    wxNonOwnedWindow *topWindow = wxTheApp->GetTopWindow()->GetTopLevelWindow();
-    wxSize size = topWindow->GetSize();
+    wxNonOwnedWindow *topWindow = wxGetMainFrameWindow();
+    if (topWindow != NULL)
+    {
+        wxSize size = topWindow->GetSize();
 
-    int windowId = topWindow->GetCSSId();
+        int windowId = topWindow->GetCSSId();
 
-    int jsId = EM_ASM_INT({
-        return createWindowContext($0, $1, $2, $3, $4, $5);
-    }, windowId, 0, 0, size.x, size.y, m_contentScaleFactor);
+        int jsId = EM_ASM_INT({
+            return createWindowContext($0, $1, $2, $3, $4, $5);
+        }, windowId, 0, 0, size.x, size.y, m_contentScaleFactor);
 
-    SetJavascriptId(jsId);
+        SetJavascriptId(jsId);
+    }
 }
 
 wxScreenDCImpl::~wxScreenDCImpl(void)
@@ -50,5 +53,9 @@ void wxScreenDCImpl::DoGetSize(int *width, int *height) const
 {
     wxCHECK_RET(IsOk(), wxT("invalid dc"));
 
-    wxTheApp->GetTopWindow()->GetSize(width, height);
+    wxNonOwnedWindow *topWindow = wxGetMainFrameWindow();
+    if (topWindow != NULL)
+    {
+        topWindow->GetSize(width, height);
+    }
 }

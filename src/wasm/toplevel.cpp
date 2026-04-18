@@ -26,6 +26,32 @@ static const wxColour TITLE_BAR_FOREGROUND_COLOUR(40, 40, 40);
 static const wxCoord MINIMIZE_BUTTON_SIZE = 16;
 static const wxCoord MINIMIZE_BUTTON_PADDING = 3;
 
+wxNonOwnedWindow *wxGetMainFrameWindow()
+{
+    wxNonOwnedWindow *window = NULL;
+
+    for (wxWindowList::iterator windowIter = wxTopLevelWindows.begin();
+         windowIter != wxTopLevelWindows.end();
+         ++windowIter)
+    {
+        wxNonOwnedWindow *topLevelWindow =
+            static_cast<wxNonOwnedWindow *>(*windowIter);
+
+        if (topLevelWindow->IsMainFrame())
+        {
+            window = topLevelWindow;
+            break;
+        }
+    }
+
+    if (window == NULL && wxTheApp != NULL && wxTheApp->GetTopWindow() != NULL)
+    {
+        window = wxTheApp->GetTopWindow()->GetTopLevelWindow();
+    }
+
+    return window;
+}
+
 // ----------------------------------------------------------------------------
 // wxTopLevelWindowWasm
 // ----------------------------------------------------------------------------
@@ -164,6 +190,10 @@ void wxTopLevelWindowWasm::SetTitle(const wxString &title)
         EM_ASM({
             document.title = UTF8ToString($0);
         }, static_cast<const char *>(title.utf8_str()));
+    }
+    else if (HasTitleBar())
+    {
+        Refresh();
     }
 }
 

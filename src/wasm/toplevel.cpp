@@ -68,7 +68,7 @@ void wxTopLevelWindowWasm::Init()
 bool wxTopLevelWindowWasm::HasTitleBar() const
 {
     // Main frame already has a native title bar.
-    return !IsMainFrame() && !(GetWindowStyle() & wxFRAME_NO_TASKBAR);
+    return !IsMainFrame() && (GetWindowStyle() & wxCAPTION) != 0;
 }
 
 wxPoint wxTopLevelWindowWasm::GetClientAreaOrigin() const

@@ -135,6 +135,7 @@ void wxWindowWasm::Raise()
         wxWindowList& children = GetParent()->GetChildren();
         children.DeleteObject(this);
         children.Append(this);
+        GetParent()->Refresh();
     }
 }
 
@@ -145,6 +146,7 @@ void wxWindowWasm::Lower()
         wxWindowList& children = GetParent()->GetChildren();
         children.DeleteObject(this);
         children.Insert(this);
+        GetParent()->Refresh();
     }
 }
 

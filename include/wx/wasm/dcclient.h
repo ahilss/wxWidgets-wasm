@@ -24,6 +24,8 @@ public:
     virtual void DoGetSize(int *width, int *height) const wxOVERRIDE;
 
 protected:
+    bool m_isClient;
+
     wxDECLARE_DYNAMIC_CLASS(wxWindowDCImpl);
     wxDECLARE_NO_COPY_CLASS(wxWindowDCImpl);
 

@@ -30,12 +30,13 @@ wxWindowDCImpl::wxWindowDCImpl(wxDC *owner, wxWindow *win, bool isClient)
     wxASSERT(win);
 
     m_window = win;
+    m_isClient = isClient;
     m_contentScaleFactor = wxContentScaleFactor();
 
     if (win->IsTopLevel())
     {
         if (isClient)
-            Create(wxRect(win->GetClientAreaOrigin(), win->GetSize()));
+            Create(wxRect(win->GetClientAreaOrigin(), win->GetClientSize()));
         else
             Create(wxRect(wxPoint(0, 0), win->GetSize()));
     }
@@ -120,7 +121,14 @@ void wxWindowDCImpl::DoGetSize(int *width, int *height) const
 {
     wxCHECK_RET(IsOk(), wxT("invalid dc"));
 
-    m_window->GetSize(width, height);
+    if (m_isClient)
+    {
+        m_window->GetClientSize(width, height);
+    }
+    else
+    {
+        m_window->GetSize(width, height);
+    }
 }
 
 // ----------------------------------------------------------------------------

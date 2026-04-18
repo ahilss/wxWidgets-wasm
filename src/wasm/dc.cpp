@@ -160,12 +160,28 @@ void wxWasmDCImpl::SetTextBackground(const wxColour& colour)
 
 void wxWasmDCImpl::DoSetDeviceClippingRegion(const wxRegion& region)
 {
-    // TODO: implement for non-rectangular regions
-    wxRect rect = region.GetBox();
+    if (region.IsEmpty())
+    {
+        DestroyClippingRegion();
+    }
+    else
+    {
+        // TODO: implement for non-rectangular regions
+        wxRect rect = region.GetBox();
 
-    EM_ASM({
-        clipRect($0, $1, $2, $3, $4);
-    }, GetJavascriptId(), rect.x, rect.y, rect.width, rect.height);
+        wxDCImpl::DoSetClippingRegion(DeviceToLogicalX(rect.x),
+                                      DeviceToLogicalY(rect.y),
+                                      DeviceToLogicalXRel(rect.width),
+                                      DeviceToLogicalYRel(rect.height));
+
+        EM_ASM({
+            clipRect($0, $1, $2, $3, $4);
+        }, GetJavascriptId(),
+           LogicalToDeviceDoubleX(m_clipX1),
+           LogicalToDeviceDoubleY(m_clipY1),
+           LogicalToDeviceXRel(m_clipX2 - m_clipX1),
+           LogicalToDeviceYRel(m_clipY2 - m_clipY1));
+    }
 }
 
 void wxWasmDCImpl::DoSetClippingRegion(wxCoord x, wxCoord y,
@@ -184,7 +200,7 @@ void wxWasmDCImpl::DoSetClippingRegion(wxCoord x, wxCoord y,
 
 void wxWasmDCImpl::DestroyClippingRegion()
 {
-    m_clipping = false;
+    wxDCImpl::DestroyClippingRegion();
 
     EM_ASM({
         destroyClip($0);

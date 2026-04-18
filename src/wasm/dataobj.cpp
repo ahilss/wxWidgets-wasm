@@ -248,14 +248,12 @@ void wxBitmapDataObject::DoConvertToPng()
 
     wxImage image = m_bitmap.ConvertToImage();
 
-    wxCountingOutputStream count;
-    image.SaveFile(count, wxBITMAP_TYPE_PNG);
-
-    m_pngSize = count.GetSize() + 100; // sometimes the size seems to vary ???
-    m_pngData = new char[m_pngSize];
-
-    wxMemoryOutputStream mstream((char*) m_pngData, m_pngSize);
+    wxMemoryOutputStream mstream;
     image.SaveFile(mstream, wxBITMAP_TYPE_PNG);
+
+    m_pngSize = mstream.GetLength();
+    m_pngData = new char[m_pngSize];
+    mstream.CopyTo(m_pngData, m_pngSize);
 }
 
 // ----------------------------------------------------------------------------

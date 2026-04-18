@@ -240,8 +240,6 @@ bool InitKeyEvent(int emscriptenEventType,
                   const EmscriptenKeyboardEvent& emscriptenEvent,
                   wxKeyEvent *event)
 {
-    static wxMBConvUTF8 converter;
-
     SetKeyboardModifiers(emscriptenEvent, event);
 
     event->m_rawCode = emscriptenEvent.keyCode;
@@ -249,6 +247,7 @@ bool InitKeyEvent(int emscriptenEventType,
 
     const std::string domKeyCode(emscriptenEvent.code);
     const std::string charText(emscriptenEvent.key);
+    const wxString keyText(wxString::FromUTF8(charText.c_str()));
 
     //printf("event type: %d\n", emscriptenEventType);
     //printf("key code: %lu\n", emscriptenEvent.keyCode);
@@ -256,11 +255,16 @@ bool InitKeyEvent(int emscriptenEventType,
     //printf("dom code: %s\n", domKeyCode.c_str());
     //printf("char text: %s\n", charText.c_str());
 
-    if (emscriptenEventType == EMSCRIPTEN_EVENT_KEYPRESS &&
-        charText.size() == 1 &&
-        static_cast<wxKeyCode>(charText.at(0)) <= WXK_DELETE)
+    if (emscriptenEventType == EMSCRIPTEN_EVENT_KEYPRESS)
     {
-        event->m_keyCode = charText.at(0);
+        if (keyText.length() == 1)
+        {
+            event->m_keyCode = keyText[0];
+        }
+        else
+        {
+            return false;
+        }
     }
     else if (!domKeyCode.empty())
     {
@@ -276,10 +280,9 @@ bool InitKeyEvent(int emscriptenEventType,
     }
 
 #if wxUSE_UNICODE
-    if (event->m_keyCode <= WXK_DELETE && event->m_keyCode != WXK_NONE)
+    if (emscriptenEventType == EMSCRIPTEN_EVENT_KEYPRESS)
     {
-        char temp = event->m_keyCode;
-        converter.ToWChar(&event->m_uniChar, 1, &temp, 1);
+        event->m_uniChar = keyText[0];
     }
     else
     {

@@ -161,5 +161,5 @@ void wxNonOwnedWindow::HandlePaintRequests()
 
 bool wxNonOwnedWindow::IsMainFrame() const
 {
-    return !wxTopLevelWindows.IsEmpty() && this == wxTopLevelWindows[0];
+    return GetCSSId() == 0;
 }

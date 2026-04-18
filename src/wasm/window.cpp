@@ -152,6 +152,19 @@ bool wxWindowWasm::Show(bool show)
 {
     if (wxWindowBase::Show(show))
     {
+        if (!show)
+        {
+            if (gs_captureWindow != NULL && IsDescendant(gs_captureWindow))
+            {
+                gs_captureWindow->ReleaseMouse();
+            }
+
+            if (gs_focusWindow != NULL && IsDescendant(gs_focusWindow))
+            {
+                gs_focusWindow->KillFocus();
+            }
+        }
+
         if (show)
         {
             Refresh();

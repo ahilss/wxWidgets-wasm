@@ -76,12 +76,12 @@ void wxGUIEventLoop::WakeUp()
 
 void wxGUIEventLoop::DoYieldFor(long eventsToProcess)
 {
-    while (Pending())
-    {
-        Dispatch();
-    }
-
     wxEventLoopBase::DoYieldFor(eventsToProcess);
+
+    if (eventsToProcess == wxEVT_CATEGORY_ALL && wxTheApp)
+    {
+        wxTheApp->Paint();
+    }
 }
 
 int wxGUIEventLoop::DoRun()

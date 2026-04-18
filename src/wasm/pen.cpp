@@ -180,7 +180,7 @@ void wxPen::SetColour(const wxColour &colour)
 {
     AllocExclusive();
 
-    M_PENDATA->SetColour(colour.GetRGBA());
+    M_PENDATA->SetColour(colour);
 }
 
 void wxPen::SetColour(unsigned char red, unsigned char green, unsigned char blue)

@@ -307,7 +307,8 @@ void wxDropSource::HandleMouseEvent(wxMouseEvent* event)
 // wxDropTarget
 // ----------------------------------------------------------------------------
 
-wxDropTarget::wxDropTarget(wxDataObject *WXUNUSED(dataObject))
+wxDropTarget::wxDropTarget(wxDataObject *dataObject)
+    : wxDropTargetBase(dataObject)
 {
 }
 

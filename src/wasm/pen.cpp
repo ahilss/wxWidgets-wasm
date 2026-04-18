@@ -43,12 +43,22 @@ public:
         m_cap = data.m_cap;
         m_stipple = data.m_stipple ? new wxBitmap(*data.m_stipple) : NULL;
         m_dashCount = data.m_dashCount;
-        m_dash = data.m_dash;
+        if (m_dashCount > 0)
+        {
+            wxDash* dash = new wxDash[m_dashCount];
+            memcpy(dash, data.m_dash, m_dashCount * sizeof(wxDash));
+            m_dash = dash;
+        }
+        else
+        {
+            m_dash = NULL;
+        }
     }
 
     ~wxPenRefData()
     {
         delete m_stipple;
+        delete [] m_dash;
     }
 
     bool operator==(const wxPenRefData& data) const
@@ -88,8 +98,18 @@ public:
 
     inline void SetDashes(int dashCount, const wxDash *dash)
     {
+        delete [] m_dash;
         m_dashCount = dashCount;
-        m_dash = dash;
+        if (m_dashCount > 0)
+        {
+            wxDash* dashCopy = new wxDash[m_dashCount];
+            memcpy(dashCopy, dash, m_dashCount * sizeof(wxDash));
+            m_dash = dashCopy;
+        }
+        else
+        {
+            m_dash = NULL;
+        }
     }
 
 protected:
@@ -303,4 +323,3 @@ wxDash *wxPen::GetDash() const
 
     return const_cast<wxDash*>(M_PENDATA->GetDash());
 }
-

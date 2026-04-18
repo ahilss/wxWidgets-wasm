@@ -280,8 +280,8 @@ void wxApp::HandleMouseEvent(wxMouseEvent *event)
 
 void wxApp::HandleMouseWheelEvent(wxMouseEvent *event)
 {
-    wxPoint mousePosition = wxGetMousePosition();
-    event->SetPosition(mousePosition);
+    wxPoint mousePosition = event->GetPosition();
+    UpdateMouseState(*event);
     wxWindow *window = GetMouseWindow(mousePosition);
 
     if (window != NULL)

@@ -367,13 +367,16 @@ bool wxWindowWasm::SetCursor(const wxCursor &cursor)
         return false;
     }
 
-    if (cursor.IsOk())
+    if (g_mouseWindow == this)
     {
-        wxSetCursor(cursor);
-    }
-    else
-    {
-        wxSetCursor(*wxSTANDARD_CURSOR);
+        if (cursor.IsOk())
+        {
+            wxSetCursor(cursor);
+        }
+        else
+        {
+            wxSetCursor(*wxSTANDARD_CURSOR);
+        }
     }
 
     return true;

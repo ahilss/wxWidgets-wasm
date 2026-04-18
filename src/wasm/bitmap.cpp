@@ -404,26 +404,84 @@ bool wxBitmap::Create(int width, int height, const wxDC& dc)
 
 bool wxBitmap::Create(const char bits[], int width, int height, int depth)
 {
-    if (!Create(width, height, depth))
+    int bitmapDepth = depth;
+    if (depth == 1)
+    {
+        bitmapDepth = 32;
+    }
+
+    if (!Create(width, height, bitmapDepth))
     {
         return false;
     }
 
-    int srcBytesPerRow = static_cast<int>(ceil(width * depth / 8.0));
-    int dstBytesPerRow = GetBytesPerRow();
-
     unsigned char *data = static_cast<unsigned char*>(BeginRawAccess());
     wxASSERT_MSG(data != NULL, wxT("bitmap not allocated"));
 
-    const char *srcPtr = bits;
-    unsigned char *dstPtr = data;
-
-    for (int y = 0; y < height; y++)
+    if (depth == 1)
     {
-        memcpy(dstPtr, srcPtr, srcBytesPerRow);
+        int srcBytesPerRow = (width + 7) / 8;
+        unsigned char *dstRow = data;
 
-        srcPtr += srcBytesPerRow;
-        dstPtr += dstBytesPerRow;
+        for (int y = 0; y < height; y++)
+        {
+            const unsigned char* srcRow =
+                reinterpret_cast<const unsigned char*>(bits) + y * srcBytesPerRow;
+            unsigned char *dstPixel = dstRow;
+
+            for (int x = 0; x < width; x++)
+            {
+                bool isBlack = (srcRow[x / 8] & (1 << (x % 8))) != 0;
+                unsigned char color = isBlack ? 0x00 : 0xff;
+                *dstPixel++ = color;
+                *dstPixel++ = color;
+                *dstPixel++ = color;
+                *dstPixel++ = 0xff;
+            }
+
+            dstRow += GetBytesPerRow();
+        }
+    }
+    else if (depth == 24)
+    {
+        int srcBytesPerRow = width * 3;
+        unsigned char *dstRow = data;
+
+        for (int y = 0; y < height; y++)
+        {
+            const unsigned char* srcPixel =
+                reinterpret_cast<const unsigned char*>(bits) + y * srcBytesPerRow;
+            unsigned char *dstPixel = dstRow;
+
+            for (int x = 0; x < width; x++)
+            {
+                *dstPixel++ = *srcPixel++;
+                *dstPixel++ = *srcPixel++;
+                *dstPixel++ = *srcPixel++;
+                *dstPixel++ = 0xff;
+            }
+
+            dstRow += GetBytesPerRow();
+        }
+    }
+    else if (depth == 32)
+    {
+        int bytesPerRow = width * 4;
+        unsigned char *dstRow = data;
+
+        for (int y = 0; y < height; y++)
+        {
+            const unsigned char* srcRow =
+                reinterpret_cast<const unsigned char*>(bits) + y * bytesPerRow;
+            memcpy(dstRow, srcRow, bytesPerRow);
+            dstRow += GetBytesPerRow();
+        }
+    }
+    else
+    {
+        EndRawAccess();
+        wxFAIL_MSG(wxT("unsupported bitmap depth"));
+        return false;
     }
 
     EndRawAccess();

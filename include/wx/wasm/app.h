@@ -54,6 +54,7 @@ protected:
 
     void SendMouseEventToWindow(wxMouseEvent *event, wxWindow *window);
 
+    void ResetInputState();
     void UpdateMouseState(const wxMouseEvent& event);
     void UpdateMouseState(const wxKeyEvent& event);
 

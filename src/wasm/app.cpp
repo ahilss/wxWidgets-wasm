@@ -102,6 +102,23 @@ void wxApp::SetKeyPressed(long keyCode, bool pressed)
     }
 }
 
+void wxApp::ResetInputState()
+{
+    m_keyCodeSet.clear();
+
+    m_mouseState.SetControlDown(false);
+    m_mouseState.SetShiftDown(false);
+    m_mouseState.SetAltDown(false);
+    m_mouseState.SetMetaDown(false);
+    m_mouseState.SetRawControlDown(false);
+
+    m_mouseState.SetLeftDown(false);
+    m_mouseState.SetMiddleDown(false);
+    m_mouseState.SetRightDown(false);
+    m_mouseState.SetAux1Down(false);
+    m_mouseState.SetAux2Down(false);
+}
+
 void wxApp::GetMousePosition(int *x, int *y)
 {
     m_mouseState.GetPosition(x, y);
@@ -312,6 +329,11 @@ void wxApp::HandleActivateEvent(wxActivateEvent *event)
     //printf("HandleActivateEvent\n");
     wxWindow *topWindow = GetTopWindow();
 
+    if (!event->GetActive())
+    {
+        ResetInputState();
+    }
+
     if (topWindow != NULL)
     {
         event->SetId(topWindow->GetId());
@@ -323,7 +345,7 @@ void wxApp::HandleActivateEvent(wxActivateEvent *event)
 void wxApp::HandleCloseEvent(wxCloseEvent *event)
 {
     //printf("close message\n");
-    wxWindow *topWindow = GetTopWindow();
+    wxWindow *topWindow = wxGetMainFrameWindow();
 
     if (topWindow != NULL)
     {

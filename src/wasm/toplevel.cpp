@@ -19,7 +19,7 @@
 #include <emscripten.h>
 #include <emscripten/html5.h>
 
-static const wxCoord TITLE_BAR_HEIGHT = 22;
+static const wxCoord TITLE_BAR_HEIGHT = 32;
 static const wxColour TITLE_BAR_BACKGROUND_COLOUR(200, 200, 200);
 static const wxColour TITLE_BAR_FOREGROUND_COLOUR(40, 40, 40);
 

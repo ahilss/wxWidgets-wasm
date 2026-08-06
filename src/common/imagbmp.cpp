@@ -518,8 +518,24 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
     // allocate space for palette if needed:
     BMPPalette *cmap;
 
-    if ( bpp < 16 )
+    if ( bpp <= 8 )
     {
+        // The bit depth is 8bpp, 4bpp, or 1bpp, which means that ncolors is
+        // the size of a palette.  The largest useful palette is 256 since
+        // anything larger couldn't be referenced by a pixel.  Since ncolors
+        // comes from the file, which could be corrupt or malicious, reject
+        // any bitmaps that have a dubious palette size.
+        if ( ncolors < 0 || 256 < ncolors )
+        {
+            if ( verbose )
+            {
+                wxLogError(
+                    _("BMP: header has biClrUsed=%d when biBitCount=%d."),
+                    ncolors, bpp);
+            }
+            return false;
+        }
+
         cmap = new BMPPalette[ncolors];
         if ( !cmap )
         {
@@ -547,11 +563,7 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
 
     // destroy existing here instead of:
     image->Destroy();
-    image->Create(width, height);
-
-    unsigned char *ptr = image->GetData();
-
-    if ( !ptr )
+    if ( !image->Create(width, height) )
     {
         if ( verbose )
         {
@@ -559,6 +571,8 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
         }
         return false;
     }
+
+    unsigned char *ptr = image->GetData();
 
     unsigned char *alpha;
     if ( bpp == 32 )
@@ -756,11 +770,15 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
 
                         if ( first == 0 )
                         {
+                            // This is an escape sequence with special meaning.
                             if ( aByte == 0 )
                             {
                                 // end of scanline marker
-                                column = width;
-                                row--;
+                                // This is ignored if the end-of-line was
+                                // implicitly assumed when column==width,
+                                // in which case column is now 0.
+                                if (column != 0)
+                                    column = width;
                             }
                             else if ( aByte == 1 )
                             {
@@ -771,19 +789,33 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
                             else if ( aByte == 2 )
                             {
                                 // delta marker, move in image
+
+                                // process column offset
                                 aByte = stream.GetC();
                                 if ( !stream.IsOk() )
                                     return false;
                                 column += aByte;
-                                linepos = column * bpp / 4;
+
+                                // process row offset
                                 aByte = stream.GetC();
                                 if ( !stream.IsOk() )
                                     return false;
-                                row += aByte; // upside down
+                                row += aByte;
+                                if (row >= height)
+                                    return false;
+                                line = isUpsideDown ? height - 1 - row : row;
                             }
                             else
                             {
+                                // absolute mode (pixels not runs)
                                 int absolute = aByte;
+                                // RLE runs do not span scanlines; reject a
+                                // file whose absolute run would advance past
+                                // the right edge of the row and write into
+                                // adjacent rows or past the end of the image
+                                // buffer.
+                                if ( column + absolute > width )
+                                    return false;
                                 wxUint8 nibble[2] ;
                                 int readBytes = 0 ;
                                 for (int k = 0; k < absolute; k++)
@@ -797,12 +829,12 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
                                         nibble[0] = (wxUint8)( (aByte & 0xF0) >> 4 ) ;
                                         nibble[1] = (wxUint8)( aByte & 0x0F ) ;
                                     }
+                                    if ( nibble[k%2] >= ncolors )
+                                        return false;
                                     ptr[poffset    ] = cmap[nibble[k%2]].r;
                                     ptr[poffset + 1] = cmap[nibble[k%2]].g;
                                     ptr[poffset + 2] = cmap[nibble[k%2]].b;
                                     column++;
-                                    if ( k % 2 )
-                                        linepos++;
                                 }
                                 if ( readBytes & 0x01 )
                                 {
@@ -820,12 +852,12 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
 
                             for ( int l = 0; l < first && column < width; l++ )
                             {
+                                if ( nibble[l%2] >= ncolors )
+                                    return false;
                                 ptr[poffset    ] = cmap[nibble[l%2]].r;
                                 ptr[poffset + 1] = cmap[nibble[l%2]].g;
                                 ptr[poffset + 2] = cmap[nibble[l%2]].b;
                                 column++;
-                                if ( l % 2 )
-                                    linepos++;
                             }
                         }
                     }
@@ -834,8 +866,8 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
                         for (int nibble = 0; nibble < 2 && column < width; nibble++)
                         {
                             int index = ((aByte & (0xF0 >> (nibble * 4))) >> (!nibble * 4));
-                            if ( index >= 16 )
-                                index = 15;
+                            if ( index >= ncolors )
+                                return false;
                             ptr[poffset] = cmap[index].r;
                             ptr[poffset + 1] = cmap[index].g;
                             ptr[poffset + 2] = cmap[index].b;
@@ -858,8 +890,11 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
                             if ( aByte == 0 )
                             {
                                 // end of scanline marker
-                                column = width;
-                                row--;
+                                // This is ignored if the end-of-line was
+                                // implicitly assumed when column==width,
+                                // in which case column is now 0.
+                                if (column != 0)
+                                    column = width;
                             }
                             else if ( aByte == 1 )
                             {
@@ -870,24 +905,39 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
                             else if ( aByte == 2 )
                             {
                                 // delta marker, move in image
+
+                                // process column offset
                                 aByte = stream.GetC();
                                 if ( !stream.IsOk() )
                                     return false;
                                 column += aByte;
-                                linepos = column * bpp / 8;
+
+                                // process row offset
                                 aByte = stream.GetC();
                                 if ( !stream.IsOk() )
                                     return false;
-                                row -= aByte;
+                                row += aByte;
+                                if (row >= height)
+                                    return false;
+                                line = isUpsideDown ? height - 1 - row : row;
                             }
                             else
                             {
+                                // absolute mode (pixels not runs)
                                 int absolute = aByte;
+                                // RLE runs do not span scanlines; reject a
+                                // file whose absolute run would advance past
+                                // the right edge of the row and write into
+                                // adjacent rows or past the end of the image
+                                // buffer.
+                                if ( column + absolute > width )
+                                    return false;
                                 for (int k = 0; k < absolute; k++)
                                 {
-                                    linepos++;
                                     aByte = stream.GetC();
                                     if ( !stream.IsOk() )
+                                        return false;
+                                    if ( aByte >= ncolors )
                                         return false;
                                     ptr[poffset    ] = cmap[aByte].r;
                                     ptr[poffset + 1] = cmap[aByte].g;
@@ -904,18 +954,22 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
                         }
                         else
                         {
+                            // encoded mode (repeat aByte first times)
+                            if ( aByte >= ncolors )
+                                return false;
                             for ( int l = 0; l < first && column < width; l++ )
                             {
                                 ptr[poffset    ] = cmap[aByte].r;
                                 ptr[poffset + 1] = cmap[aByte].g;
                                 ptr[poffset + 2] = cmap[aByte].b;
                                 column++;
-                                linepos++;
                             }
                         }
                     }
                     else
                     {
+                        if ( aByte >= ncolors )
+                            return false;
                         ptr[poffset    ] = cmap[aByte].r;
                         ptr[poffset + 1] = cmap[aByte].g;
                         ptr[poffset + 2] = cmap[aByte].b;
@@ -978,7 +1032,7 @@ bool wxBMPHandler::DoLoadDib(wxImage * image, int width, int height,
                 column++;
             }
         }
-        while ( (linepos < linesize) && (comp != 1) && (comp != 2) )
+        while ( (linepos < linesize) && (comp != BI_RLE8) && (comp != BI_RLE4) )
         {
             ++linepos;
             if ( !stream.ReadAll(&aByte, 1) )
@@ -1058,6 +1112,9 @@ bool wxBMPHandler::LoadDib(wxImage *image, wxInputStream& stream,
         height = wxINT32_SWAP_ON_BE((int)dbuf[1]);
     }
     if ( !IsBmp) height /= 2; // for icons divide by 2
+
+    if ( width <= 0 || height == 0 )
+        return false;
 
     if ( width > 32767 )
     {

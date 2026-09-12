@@ -18,6 +18,7 @@
 #include "wx/wxprec.h"
 
 
+#include "wx/app.h"
 #include "wx/univ/theme.h"
 
 #if wxUSE_THEME_WASM
@@ -715,6 +716,23 @@ wxColour wxWasmColourScheme::GetBackground(wxWindow *win) const
 
 wxColour wxWasmColourScheme::Get(wxWasmColourScheme::StdColour col) const
 {
+    if ( wxTheApp->GetAppearance() == wxApp::Appearance::Light )
+    {
+        switch ( col )
+        {
+            case FRAME:
+            case WINDOW:
+            case CONTROL:           return wxColour(242, 238, 246);
+            case CONTROL_TEXT:      return wxColour(40, 40, 40);
+            case CONTROL_TEXT_DISABLED:
+                                    return wxColour(117, 117, 117);
+            case HIGHLIGHT:         return wxColour(132, 125, 140);
+            case HIGHLIGHT_TEXT:    return *wxWHITE;
+            case SHADOW_OUT:        return wxColour(191, 185, 201);
+            default:                break;
+        }
+    }
+
     switch ( col )
     {
         case FRAME:
@@ -1846,6 +1864,20 @@ void wxWasmRenderer::DoDrawMenuItem(wxDC& dc,
         DrawBackground(dc, wxSCHEME_COLOUR(m_scheme, HIGHLIGHT), rect);
         dc.SetTextForeground(wxSCHEME_COLOUR(m_scheme, HIGHLIGHT_TEXT));
     }
+    else if ( wxTheApp->GetAppearance() != wxApp::Appearance::System )
+    {
+        dc.SetTextForeground(wxSCHEME_COLOUR(m_scheme, CONTROL_TEXT));
+    }
+
+    int labelFlags = flags;
+
+    if ( wxTheApp->GetAppearance() == wxApp::Appearance::Light &&
+         (flags & wxCONTROL_DISABLED) )
+    {
+        dc.SetTextForeground(
+            wxSCHEME_COLOUR(m_scheme, CONTROL_TEXT_DISABLED));
+        labelFlags &= ~wxCONTROL_DISABLED;
+    }
 
     rect.Deflate(MENU_HORZ_MARGIN, MENU_VERT_MARGIN);
 
@@ -1876,7 +1908,7 @@ void wxWasmRenderer::DoDrawMenuItem(wxDC& dc,
         rect.SetRight(geometryInfo->GetAccelOffset());
     }
 
-    DrawLabel(dc, label, rect, flags, wxALIGN_CENTRE_VERTICAL, -1);
+    DrawLabel(dc, label, rect, labelFlags, wxALIGN_CENTRE_VERTICAL, -1);
 
     // draw the accel string
     if ( !accel.empty() )
@@ -1888,7 +1920,8 @@ void wxWasmRenderer::DoDrawMenuItem(wxDC& dc,
         rect.SetRight(geometryInfo->GetSize().x - MENU_RIGHT_MARGIN);
 
         wxString accelString = RenderAccelString(accel);
-        DrawLabel(dc, accelString, rect, flags, wxALIGN_RIGHT | wxALIGN_CENTRE_VERTICAL);
+        DrawLabel(dc, accelString, rect, labelFlags,
+                  wxALIGN_RIGHT | wxALIGN_CENTRE_VERTICAL);
     }
 
     // draw the submenu indicator
@@ -1915,7 +1948,10 @@ void wxWasmRenderer::DrawMenuSeparator(wxDC& dc,
                                       const wxMenuGeometryInfo& geomInfo)
 {
     y += MENU_VERT_MARGIN;
-    dc.SetPen(m_penMediumGrey);
+    if ( wxTheApp->GetAppearance() == wxApp::Appearance::System )
+        dc.SetPen(m_penMediumGrey);
+    else
+        dc.SetPen(wxPen(wxSCHEME_COLOUR(m_scheme, SHADOW_OUT)));
     dc.DrawLine(0, y, geomInfo.GetSize().x + 1, y);
 }
 

@@ -82,6 +82,10 @@ private:
 
     void SetActive(bool active) { m_isActive = active; }
 
+    wxColour GetTitleBarBackgroundColour() const;
+    wxColour GetTitleBarForegroundColour() const;
+    wxColour GetTitleBarBorderColour() const;
+
     void DrawTitleText(wxDC& dc, const wxRect& rect);
     void DrawMinimizeButton(wxDC& dc, const wxRect& rect);
 

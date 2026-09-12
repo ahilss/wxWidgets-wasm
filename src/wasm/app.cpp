@@ -34,7 +34,8 @@ void RegisterEmscriptenCallbacks(wxApp* app);
 IMPLEMENT_DYNAMIC_CLASS(wxApp, wxAppBase)
 
 wxApp::wxApp()
-    : m_display(new wxWasmDisplay()),
+    : m_appearance(Appearance::System),
+      m_display(new wxWasmDisplay()),
       m_animationFrame(false)
 {
     printf("Creating app\n");
@@ -45,6 +46,27 @@ wxApp::wxApp()
 wxApp::~wxApp()
 {
     delete m_display;
+}
+
+wxApp::AppearanceResult wxApp::SetAppearance(Appearance appearance)
+{
+    if (appearance != Appearance::Light && appearance != Appearance::Dark &&
+        appearance != Appearance::System)
+    {
+        return AppearanceResult::CannotChange;
+    }
+
+    if (appearance != GetAppearance())
+    {
+        m_appearance = appearance;
+
+        for (wxWindow* window : wxTopLevelWindows)
+        {
+            window->Refresh();
+        }
+    }
+
+    return AppearanceResult::Ok;
 }
 
 void wxApp::Paint()

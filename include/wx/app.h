@@ -667,6 +667,23 @@ public:
     // Change the theme used by the application, return true on success.
     virtual bool SetNativeTheme(const wxString& WXUNUSED(theme)) { return false; }
 
+    enum class Appearance
+    {
+        System,
+        Light,
+        Dark
+    };
+
+    enum class AppearanceResult
+    {
+        Failure,
+        Ok,
+        CannotChange
+    };
+
+    virtual AppearanceResult SetAppearance(Appearance WXUNUSED(appearance))
+        { return AppearanceResult::Failure; }
+
 
     // command line parsing (GUI-specific)
     // ------------------------------------------------------------------------

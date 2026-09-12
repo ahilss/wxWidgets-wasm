@@ -28,6 +28,9 @@ public:
     wxApp();
     virtual ~wxApp();
 
+    AppearanceResult SetAppearance(Appearance appearance) wxOVERRIDE;
+    Appearance GetAppearance() const { return m_appearance; }
+
     void Paint();
 
     bool IsKeyPressed(long keyCode);
@@ -60,6 +63,8 @@ protected:
 
 private:
     wxDECLARE_DYNAMIC_CLASS(wxApp);
+
+    Appearance m_appearance;
 
     // Display
     wxWasmDisplay *m_display;

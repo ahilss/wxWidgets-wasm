@@ -19,9 +19,15 @@
 #include <emscripten.h>
 #include <emscripten/html5.h>
 
-static const wxCoord TITLE_BAR_HEIGHT = 32;
+static const wxCoord TITLE_BAR_HEIGHT = 33;
 static const wxColour TITLE_BAR_BACKGROUND_COLOUR(200, 200, 200);
 static const wxColour TITLE_BAR_FOREGROUND_COLOUR(40, 40, 40);
+static const wxColour TITLE_BAR_BACKGROUND_COLOUR_LIGHT(242, 238, 246);
+static const wxColour TITLE_BAR_FOREGROUND_COLOUR_LIGHT(40, 40, 40);
+static const wxColour TITLE_BAR_BACKGROUND_COLOUR_DARK(40, 40, 40);
+static const wxColour TITLE_BAR_FOREGROUND_COLOUR_DARK(200, 200, 200);
+static const wxColour TITLE_BAR_BORDER_COLOUR_LIGHT(191, 185, 201);
+static const wxColour TITLE_BAR_BORDER_COLOUR_DARK(0, 0, 0);
 
 static const wxCoord MINIMIZE_BUTTON_SIZE = 16;
 static const wxCoord MINIMIZE_BUTTON_PADDING = 3;
@@ -197,6 +203,30 @@ void wxTopLevelWindowWasm::SetTitle(const wxString &title)
     }
 }
 
+wxColour wxTopLevelWindowWasm::GetTitleBarBackgroundColour() const
+{
+    if (wxTheApp->GetAppearance() == wxApp::Appearance::System)
+        return TITLE_BAR_BACKGROUND_COLOUR;
+
+    return wxTheApp->GetAppearance() == wxApp::Appearance::Dark
+        ? TITLE_BAR_BACKGROUND_COLOUR_DARK : TITLE_BAR_BACKGROUND_COLOUR_LIGHT;
+}
+
+wxColour wxTopLevelWindowWasm::GetTitleBarForegroundColour() const
+{
+    if (wxTheApp->GetAppearance() == wxApp::Appearance::System)
+        return TITLE_BAR_FOREGROUND_COLOUR;
+
+    return wxTheApp->GetAppearance() == wxApp::Appearance::Dark
+        ? TITLE_BAR_FOREGROUND_COLOUR_DARK : TITLE_BAR_FOREGROUND_COLOUR_LIGHT;
+}
+
+wxColour wxTopLevelWindowWasm::GetTitleBarBorderColour() const
+{
+    return wxTheApp->GetAppearance() == wxApp::Appearance::Dark
+        ? TITLE_BAR_BORDER_COLOUR_DARK : TITLE_BAR_BORDER_COLOUR_LIGHT;
+}
+
 void wxTopLevelWindowWasm::DrawTitleText(wxDC& dc, const wxRect& rect)
 {
     wxCoord textWidth;
@@ -208,8 +238,8 @@ void wxTopLevelWindowWasm::DrawTitleText(wxDC& dc, const wxRect& rect)
 
     wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT).Bold();
 
-    dc.SetTextBackground(TITLE_BAR_BACKGROUND_COLOUR);
-    dc.SetTextForeground(TITLE_BAR_FOREGROUND_COLOUR);
+    dc.SetTextBackground(GetTitleBarBackgroundColour());
+    dc.SetTextForeground(GetTitleBarForegroundColour());
     dc.SetFont(font);
 
     dc.DrawText(GetTitle(), textX, textY);
@@ -227,7 +257,7 @@ void wxTopLevelWindowWasm::DrawMinimizeButton(wxDC& dc, const wxRect& rect)
     m_minimizeButtonRect.x = buttonX - MINIMIZE_BUTTON_PADDING;
     m_minimizeButtonRect.y = buttonY - MINIMIZE_BUTTON_PADDING;
 
-    dc.SetPen(wxPen(TITLE_BAR_FOREGROUND_COLOUR, 2));
+    dc.SetPen(wxPen(GetTitleBarForegroundColour(), 2));
 
     dc.DrawLine(buttonX, buttonY, buttonX + buttonWidth, buttonY + buttonHeight);
     dc.DrawLine(buttonX, buttonY + buttonHeight, buttonX + buttonWidth, buttonY);
@@ -258,13 +288,27 @@ void wxTopLevelWindowWasm::OnNcPaint(wxNcPaintEvent& WXUNUSED(event))
         wxWindowDC dc(this);
         wxRect ncRect(0, 0, GetSize().x, TITLE_BAR_HEIGHT);
 
-        dc.SetBrush(TITLE_BAR_BACKGROUND_COLOUR);
+        dc.SetBrush(GetTitleBarBackgroundColour());
         dc.SetPen(*wxTRANSPARENT_PEN);
 
         dc.DrawRectangle(ncRect);
 
-        DrawTitleText(dc, ncRect);
-        DrawMinimizeButton(dc, ncRect);
+        wxRect contentRect = ncRect;
+        const bool hasAppearance =
+            wxTheApp->GetAppearance() != wxApp::Appearance::System;
+
+        if (hasAppearance)
+            contentRect.height -= 1;
+
+        DrawTitleText(dc, contentRect);
+        DrawMinimizeButton(dc, contentRect);
+
+        if (hasAppearance)
+        {
+            dc.SetBrush(GetTitleBarBorderColour());
+            dc.SetPen(*wxTRANSPARENT_PEN);
+            dc.DrawRectangle(0, ncRect.GetBottom(), ncRect.width, 1);
+        }
     }
 }
 

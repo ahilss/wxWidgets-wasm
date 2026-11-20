@@ -786,6 +786,16 @@ void *wxBitmap::BeginRawAccess() const
     return M_BITMAPDATA->m_bitmap;
 }
 
+void *wxBitmap::BeginRawWrite() const
+{
+    wxCHECK_MSG(IsOk(), NULL, wxT("invalid bitmap"));
+
+    M_BITMAPDATA->AllocateData();
+    M_BITMAPDATA->m_dataSource = BITMAP_DATA_SOURCE_CPP;
+
+    return M_BITMAPDATA->m_bitmap;
+}
+
 void wxBitmap::EndRawAccess() const
 {
     wxCHECK_RET(IsOk(), wxT("invalid bitmap"));

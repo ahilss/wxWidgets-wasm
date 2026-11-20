@@ -64,6 +64,7 @@ public:
     virtual void UngetRawData(wxPixelDataBase& data);
 
     virtual void *BeginRawAccess() const;
+    void *BeginRawWrite() const;
     virtual void EndRawAccess() const;
 
     int GetBytesPerPixel() const;

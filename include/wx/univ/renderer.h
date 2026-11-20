@@ -64,6 +64,7 @@ public:
     virtual wxSize GetSize() const = 0;
 
     virtual wxCoord GetOverflowHeight() const { return 0; }
+    virtual wxCoord GetSeparatorLineOffset() const { return 0; }
 
     virtual ~wxMenuGeometryInfo();
 };

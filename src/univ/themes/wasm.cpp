@@ -889,7 +889,7 @@ void wxWasmRenderer::DrawSunkenBorder(wxDC& dc, wxRect *rect)
 
 void wxWasmRenderer::DrawStaticBorder(wxDC& dc, wxRect *rect)
 {
-    DrawRect(dc, rect, m_penDarkGrey);
+    DrawRect(dc, rect, wxPen(wxSCHEME_COLOUR(m_scheme, SHADOW_OUT)));
 }
 
 void
@@ -1795,7 +1795,10 @@ public:
     virtual wxSize GetSize() const wxOVERRIDE { return m_size; }
 
     virtual wxCoord GetOverflowHeight() const wxOVERRIDE { return MENU_OVERFLOW_HEIGHT; }
+    virtual wxCoord GetSeparatorLineOffset() const wxOVERRIDE
+        { return MENU_VERT_MARGIN; }
 
+    wxCoord GetBitmapOffset() const { return m_ofsBitmap; }
     wxCoord GetLabelOffset() const { return m_ofsLabel; }
     wxCoord GetAccelOffset() const { return m_ofsAccel; }
 
@@ -1807,6 +1810,7 @@ private:
 
     // the offset of the start of the menu item label
     wxCoord m_ofsLabel;
+    wxCoord m_ofsBitmap;
 
     // the offset of the start of the accel label
     wxCoord m_ofsAccel;
@@ -1895,8 +1899,11 @@ void wxWasmRenderer::DoDrawMenuItem(wxDC& dc,
 
         if ( bmp.IsOk() )
         {
-            rect.SetRight(geometryInfo->GetLabelOffset());
-            wxControlRenderer::DrawBitmap(dc, bmp, rect);
+            wxRect bitmapRect = rect;
+            bitmapRect.x = geometryInfo->GetBitmapOffset();
+            bitmapRect.SetRight(
+                geometryInfo->GetLabelOffset() - MENU_BMP_MARGIN - 1);
+            wxControlRenderer::DrawBitmap(dc, bmp, bitmapRect);
         }
     }
     //else: menubar items don't have bitmaps
@@ -2084,7 +2091,7 @@ wxMenuGeometryInfo *wxWasmRenderer::GetMenuGeometry(wxWindow *win,
     wxCoord widthLabelMax = 0,
             widthAccelMax = 0,
             widthCheck = 0,
-            widthBmpMax = MENU_LEFT_MARGIN;
+            widthBmpMax = 0;
 
     bool hasCheck = false;
 
@@ -2130,7 +2137,8 @@ wxMenuGeometryInfo *wxWasmRenderer::GetMenuGeometry(wxWindow *win,
                 if ( widthBmp > widthBmpMax )
                     widthBmpMax = widthBmp;
             }
-            else if ( item->IsChecked() )
+
+            if ( item->IsCheckable() )
             {
                 hasCheck = true;
             }
@@ -2152,7 +2160,9 @@ wxMenuGeometryInfo *wxWasmRenderer::GetMenuGeometry(wxWindow *win,
         widthCheck = CHECK_WIDTH + MENU_CHECK_MARGIN;
     }
 
-    gi->m_ofsLabel = widthCheck + widthBmpMax + 2*MENU_BMP_MARGIN;
+    gi->m_ofsBitmap = MENU_HORZ_MARGIN + widthCheck;
+    gi->m_ofsLabel = wxMax(MENU_LEFT_MARGIN + 2*MENU_BMP_MARGIN,
+        gi->m_ofsBitmap + widthBmpMax + 2*MENU_BMP_MARGIN);
     gi->m_ofsAccel = gi->m_ofsLabel + widthLabelMax;
     if ( widthAccelMax > 0 )
     {

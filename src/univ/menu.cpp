@@ -698,10 +698,12 @@ void wxPopupMenuWindow::DoDraw(wxControlRenderer *renderer)
 
               if ( !bmp.IsOk() )
               {
-                  // strangely enough, for unchecked item we use the
-                  // "checked" bitmap because this is the default one - this
-                  // explains this strange boolean expression
                   bmp = item->GetBitmap(!item->IsCheckable() || item->IsChecked());
+
+                  if ( !bmp.IsOk() )
+                  {
+                      bmp = item->GetBitmap();
+                  }
               }
 
               rend->DrawMenuItem
@@ -758,8 +760,16 @@ void wxPopupMenuWindow::OpenSubmenu(wxMenuItem *item, InputMethod how)
     wxMenu *submenu = item->GetSubMenu();
     wxCHECK_RET( submenu, wxT("can only open submenus!") );
 
-    // FIXME: should take into account the border width
-    submenu->Popup(ClientToScreen(wxPoint(0, item->GetPosition() + GetOffsetY())),
+    int y = item->GetPosition() + GetOffsetY();
+    wxMenuItemIter previous = m_menu->GetMenuItems().Find(item)->GetPrevious();
+
+    if (previous && previous->GetData()->IsSeparator())
+    {
+        y -= previous->GetData()->GetHeight() -
+            m_menu->GetGeometryInfo().GetSeparatorLineOffset();
+    }
+
+    submenu->Popup(ClientToScreen(wxPoint(0, y)),
                    wxSize(m_menu->GetGeometryInfo().GetSize().x, 0),
                    how == WithKeyboard /* preselect first item then */);
 
@@ -1662,7 +1672,28 @@ void wxMenu::Popup(const wxPoint& pos, const wxSize& size, bool selectFirst)
     m_popupMenu->SetClientSize(GetGeometryInfo().GetSize());
 
     // position it as specified
-    m_popupMenu->Position(pos, size);
+    if (GetParent() && GetParent()->m_popupMenu)
+    {
+        const wxRect bounds = wxGetClientDisplayRect();
+        const wxRect parentRect =
+            GetParent()->m_popupMenu->GetRect();
+        const wxSize popupSize = m_popupMenu->GetSize();
+        int x = parentRect.GetRight() + 1;
+
+        if (x + popupSize.x > bounds.GetRight() + 1)
+        {
+            x = parentRect.x - popupSize.x;
+        }
+
+        x = wxMax(bounds.x,
+                  wxMin(x, bounds.GetRight() + 1 - popupSize.x));
+        const int y = wxMax(bounds.y, pos.y);
+        m_popupMenu->Move(x, y, wxSIZE_NO_ADJUSTMENTS);
+    }
+    else
+    {
+        m_popupMenu->Position(pos, size);
+    }
 
     // the menu can't have the focus itself (it is a Windows limitation), so
     // always keep the focus at the originating window

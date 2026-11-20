@@ -44,9 +44,12 @@ wxScreenDCImpl::wxScreenDCImpl(wxScreenDC *owner)
 
 wxScreenDCImpl::~wxScreenDCImpl(void)
 {
-    EM_ASM({
-        destroyWindowContext($0);
-    }, GetJavascriptId());
+    if (IsOk())
+    {
+        EM_ASM({
+            destroyWindowContext($0);
+        }, GetJavascriptId());
+    }
 }
 
 void wxScreenDCImpl::DoGetSize(int *width, int *height) const

@@ -91,6 +91,16 @@ void wxWindowWasm::Init()
 
     m_childNeedsPaint = true;
     m_selfNeedsPaint = true;
+    m_verticalPanEnabled = false;
+}
+
+bool wxWindowWasm::EnableTouchEvents(int eventsMask)
+{
+    if (eventsMask != wxTOUCH_NONE && eventsMask != wxTOUCH_VERTICAL_PAN_GESTURE)
+        return false;
+
+    m_verticalPanEnabled = eventsMask == wxTOUCH_VERTICAL_PAN_GESTURE;
+    return true;
 }
 
 bool wxWindowWasm::Create(wxWindow *parent,

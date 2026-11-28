@@ -43,6 +43,9 @@ public:
 
     virtual void SetFocus() wxOVERRIDE;
 
+    bool EnableTouchEvents(int eventsMask) wxOVERRIDE;
+    bool IsVerticalPanEnabled() const { return m_verticalPanEnabled; }
+
     virtual void WarpPointer(int x, int y) wxOVERRIDE;
 
     virtual void Refresh(bool eraseBackground = true,
@@ -119,6 +122,7 @@ private:
 
     bool m_childNeedsPaint;
     bool m_selfNeedsPaint;
+    bool m_verticalPanEnabled;
 
     wxDECLARE_DYNAMIC_CLASS(wxWindowWasm);
     wxDECLARE_NO_COPY_CLASS(wxWindowWasm);

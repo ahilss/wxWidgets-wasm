@@ -8,7 +8,11 @@
 
 #include "wx/wxprec.h"
 
+#include "wx/app.h"
 #include "wx/event.h"
+#include "wx/weakref.h"
+#include "wx/window.h"
+#include "wx/wasm/private/mouse.h"
 #include "wx/log.h"
 #include <emscripten/html5.h>
 
@@ -225,88 +229,146 @@ bool EmscriptenMouseEventToWXEvent(int emscriptenEventType,
     return true;
 }
 
-bool EmscriptenTouchEventToWXEvent(int touchEventType,
-                                   const EmscriptenTouchEvent &touchEvent,
-                                   wxMouseEvent *mouseEvent)
+namespace
 {
-    static bool hasTouch = false;
-    static long firstTouchId = 0;
 
-    wxEventType eventType = wxEVT_NULL;
-    unsigned short buttons;
-    int clickCount;
-    int touchIndex;
+enum class TouchMode { Idle, Mouse, PendingPan, Panning };
 
-    if (touchEventType == EMSCRIPTEN_EVENT_TOUCHSTART)
+struct TouchState
+{
+    TouchMode mode = TouchMode::Idle;
+    long id = 0;
+    wxWeakRef<wxWindow> target;
+    wxPoint previous;
+    double startTime = 0;
+};
+
+TouchState touch;
+
+void SendTouchMouseEvent(wxApp& app, const EmscriptenTouchEvent& input,
+                         wxEventType type, const wxPoint& pos)
+{
+    wxMouseEvent event(type);
+    SetKeyboardState(input.ctrlKey, input.shiftKey, input.altKey, input.metaKey, &event);
+    event.SetPosition(pos);
+    event.SetLeftDown(type != wxEVT_LEFT_UP);
+    event.m_clickCount = type == wxEVT_MOTION ? 0 : 1;
+
+    if (type == wxEVT_LEFT_DOWN)
     {
-        if (!hasTouch && touchEvent.numTouches == 1)
-        {
-            hasTouch = true;
-            firstTouchId = touchEvent.touches[0].identifier;
-
-            eventType = wxEVT_LEFT_DOWN;
-            buttons = 1;
-            clickCount = 1;
-            touchIndex = 0;
-        }
+        wxMouseEvent move(event);
+        move.SetEventType(wxEVT_MOTION);
+        move.SetLeftDown(false);
+        move.m_clickCount = 0;
+        app.HandleMouseEvent(&move);
     }
-    else if (touchEventType == EMSCRIPTEN_EVENT_TOUCHEND ||
-             touchEventType == EMSCRIPTEN_EVENT_TOUCHCANCEL)
+    app.HandleMouseEvent(&event);
+}
+
+void SendPan(const wxPoint& pos, bool start, bool end)
+{
+    wxPanGestureEvent pan(touch.target->GetId());
+    pan.SetEventObject(touch.target.get());
+    pan.SetPosition(touch.target->ScreenToClient(pos));
+    pan.SetDelta(wxPoint(0, pos.y - touch.previous.y));
+    pan.SetGestureStart(start);
+    pan.SetGestureEnd(end);
+    touch.previous = pos;
+    touch.target->HandleWindowEvent(pan);
+}
+
+void UpdateTouch(wxApp& app, int type, const EmscriptenTouchEvent& input,
+                 const wxPoint& pos)
+{
+    const bool cancelled = type == EMSCRIPTEN_EVENT_TOUCHCANCEL;
+    const bool ended = cancelled || type == EMSCRIPTEN_EVENT_TOUCHEND;
+    if (touch.mode != TouchMode::Mouse)
     {
-        if (hasTouch)
+        if (!touch.target || !touch.target->IsEnabled() ||
+            !touch.target->IsShownOnScreen() || !touch.target->IsVerticalPanEnabled())
+            return;
+
+        if (touch.mode == TouchMode::Panning)
         {
-            for (int i = 0; i < touchEvent.numTouches; i++)
-            {
-                if (firstTouchId == touchEvent.touches[i].identifier &&
-                    (touchEvent.touches[i].isChanged ||
-                     touchEventType == EMSCRIPTEN_EVENT_TOUCHCANCEL))
-                {
-                    hasTouch = false;
-
-                    eventType = wxEVT_LEFT_UP;
-                    buttons = 0;
-                    clickCount = 1;
-                    touchIndex = i;
-                }
-            }
+            SendPan(cancelled ? touch.previous : pos, false, ended);
+            return;
         }
-    }
-    else if (touchEventType == EMSCRIPTEN_EVENT_TOUCHMOVE)
-    {
-        if (hasTouch)
+
+        if (cancelled)
+            return;
+
+        const wxPoint delta = pos - touch.previous;
+        const int threshold = 6; // Canvas coordinates are CSS pixels.
+        const bool moved = abs(delta.x) >= threshold || abs(delta.y) >= threshold;
+        if (!moved && !ended)
+            return;
+
+        // Holding before moving preserves vertical drag-and-drop on a scrollable list.
+        const bool held = input.timestamp - touch.startTime >= 400;
+        if (moved && !held && abs(delta.y) >= abs(delta.x))
         {
-            for (int i = 0; i < touchEvent.numTouches; i++)
-            {
-                if (firstTouchId == touchEvent.touches[i].identifier &&
-                    touchEvent.touches[i].isChanged)
-                {
-                    eventType = wxEVT_MOTION;
-                    buttons = 1;
-                    clickCount = 0;
-                    touchIndex = i;
-                }
-            }
+            touch.mode = TouchMode::Panning;
+            SendPan(pos, true, ended);
+            return;
         }
+
+        // A popup or a layout change may have replaced the original target.
+        if (app.GetMouseWindow(touch.previous) != touch.target.get())
+            return;
+
+        touch.mode = TouchMode::Mouse;
+        SendTouchMouseEvent(app, input, wxEVT_LEFT_DOWN, touch.previous);
     }
 
-    if (eventType != wxEVT_NULL)
-    {
-        mouseEvent->SetEventType(eventType);
-        mouseEvent->m_clickCount = clickCount;
+    SendTouchMouseEvent(app, input, ended ? wxEVT_LEFT_UP : wxEVT_MOTION, pos);
+}
 
-        SetKeyboardState(touchEvent.ctrlKey,
-                         touchEvent.shiftKey,
-                         touchEvent.altKey,
-                         touchEvent.metaKey,
-                         mouseEvent);
-        SetMouseState(touchEvent.touches[touchIndex].targetX,
-                      touchEvent.touches[touchIndex].targetY,
-                      buttons,
-                      mouseEvent);
+} // anonymous namespace
+
+void wxWasmResetTouch()
+{
+    touch.mode = TouchMode::Idle;
+    touch.target.Release();
+}
+
+bool wxWasmHandleTouch(wxApp& app, int type, const EmscriptenTouchEvent& input)
+{
+    if (type == EMSCRIPTEN_EVENT_TOUCHSTART)
+    {
+        if (touch.mode != TouchMode::Idle || input.numTouches != 1)
+            return touch.mode != TouchMode::Idle;
+
+        const EmscriptenTouchPoint& point = input.touches[0];
+        touch.id = point.identifier;
+        touch.previous = wxPoint(point.targetX, point.targetY);
+        touch.startTime = input.timestamp;
+        wxWindow* window = app.GetMouseWindow(touch.previous);
+        if (window && window->IsVerticalPanEnabled() && window->IsEnabled())
+        {
+            touch.target = window;
+            touch.mode = TouchMode::PendingPan;
+        }
+        else
+        {
+            touch.mode = TouchMode::Mouse;
+            SendTouchMouseEvent(app, input, wxEVT_LEFT_DOWN, touch.previous);
+        }
         return true;
     }
-    else
-    {
+
+    if (touch.mode == TouchMode::Idle)
         return false;
+
+    for (int i = 0; i < input.numTouches; ++i)
+    {
+        const EmscriptenTouchPoint& point = input.touches[i];
+        if (point.identifier == touch.id && point.isChanged)
+        {
+            UpdateTouch(app, type, input, wxPoint(point.targetX, point.targetY));
+            if (type != EMSCRIPTEN_EVENT_TOUCHMOVE)
+                wxWasmResetTouch();
+            break;
+        }
     }
+    return true;
 }

@@ -10,6 +10,7 @@
 
 #include "wx/app.h"
 #include "wx/event.h"
+#include "wx/popupwin.h"
 #include "wx/weakref.h"
 #include "wx/window.h"
 #include "wx/wasm/private/mouse.h"
@@ -303,9 +304,13 @@ void UpdateTouch(wxApp& app, int type, const EmscriptenTouchEvent& input,
         if (!moved && !ended)
             return;
 
-        // Holding before moving preserves vertical drag-and-drop on a scrollable list.
-        const bool held = input.timestamp - touch.startTime >= 400;
-        if (moved && !held && abs(delta.y) >= abs(delta.x))
+        // Lists allow hold-to-drag. Popup menus keep scrolling after a hold.
+        bool heldForDrag = input.timestamp - touch.startTime >= 400;
+#if wxUSE_POPUPWIN
+        if (wxDynamicCast(touch.target.get(), wxPopupWindow))
+            heldForDrag = false;
+#endif
+        if (moved && !heldForDrag && abs(delta.y) >= abs(delta.x))
         {
             touch.mode = TouchMode::Panning;
             SendPan(pos, true, ended);
@@ -343,7 +348,9 @@ bool wxWasmHandleTouch(wxApp& app, int type, const EmscriptenTouchEvent& input)
         touch.previous = wxPoint(point.targetX, point.targetY);
         touch.startTime = input.timestamp;
         wxWindow* window = app.GetMouseWindow(touch.previous);
-        if (window && window->IsVerticalPanEnabled() && window->IsEnabled())
+        // A captured popup also receives touches outside it for dismissal.
+        if (window && window->IsVerticalPanEnabled() && window->IsEnabled() &&
+            window->GetScreenRect().Contains(touch.previous))
         {
             touch.target = window;
             touch.mode = TouchMode::PendingPan;

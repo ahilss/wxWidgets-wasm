@@ -204,6 +204,7 @@ protected:
     void OnMouseMove(wxMouseEvent& event);
     void OnMouseLeave(wxMouseEvent& event);
     void OnMouseWheel(wxMouseEvent& event);
+    void OnPan(wxPanGestureEvent& event);
     void OnKeyDown(wxKeyEvent& event);
 
     bool IsPointTrackingToSubMenu(const wxPoint& target);
@@ -284,6 +285,8 @@ protected:
     int GetOffsetY() const { return m_offsetY; }
     void SetOffsetY(int offset)
     {
+        const int minOffset = wxMin(0, GetMaxClientHeight() - GetClientSize().y);
+        offset = wxClip(offset, minOffset, 0);
         if (offset != m_offsetY)
         {
             m_offsetY = offset;
@@ -347,6 +350,7 @@ wxBEGIN_EVENT_TABLE(wxPopupMenuWindow, wxPopupTransientWindow)
     EVT_LEFT_UP(wxPopupMenuWindow::OnLeftUp)
     EVT_MOTION(wxPopupMenuWindow::OnMouseMove)
     EVT_MOUSEWHEEL(wxPopupMenuWindow::OnMouseWheel)
+    EVT_GESTURE_PAN(wxID_ANY, wxPopupMenuWindow::OnPan)
     EVT_LEAVE_WINDOW(wxPopupMenuWindow::OnMouseLeave)
 #ifdef __WXMSW__
     EVT_IDLE(wxPopupMenuWindow::OnIdle)
@@ -502,6 +506,10 @@ void wxPopupMenuWindow::Popup(wxWindow *focus)
                   m_nodeCurrent == m_menu->GetMenuItems().GetFirst(),
                   wxT("menu current item preselected incorrectly") );
 
+#ifdef __WXWASM__
+    SetOffsetY(GetOffsetY());
+    EnableTouchEvents(HasOverflow() ? wxTOUCH_VERTICAL_PAN_GESTURE : wxTOUCH_NONE);
+#endif
     wxPopupTransientWindow::Popup(focus);
 
     // the base class no-longer captures the mouse automatically when Popup
@@ -1078,15 +1086,19 @@ void wxPopupMenuWindow::OnMouseWheel(wxMouseEvent& event)
     double delta = event.GetWheelDelta();
     int pixels = ceill(10 * rotation / delta * event.GetLinesPerAction());
 
-    if (pixels > 0)
-    {
-        SetOffsetY(wxMin(GetOffsetY() + pixels, 0));
-    }
-    else
-    {
-        SetOffsetY(wxMax(GetOffsetY() + pixels, GetMaxClientHeight() - GetClientSize().y));
-    }
+    SetOffsetY(GetOffsetY() + pixels);
   }
+}
+
+void wxPopupMenuWindow::OnPan(wxPanGestureEvent& event)
+{
+    if (event.IsGestureStart())
+    {
+        m_overflowTimer.Stop();
+        m_subMenuTimer.Stop();
+        ChangeCurrent(wxMenuItemIter());
+    }
+    SetOffsetY(GetOffsetY() + event.GetDelta().y);
 }
 
 void wxPopupMenuWindow::OnKeyDown(wxKeyEvent& event)
@@ -1321,11 +1333,11 @@ void wxPopupMenuWindow::OnOverflowTimer(wxTimerEvent& WXUNUSED(event))
     {
         if (GetOverflowArrowUpRect(m_menu->GetGeometryInfo()).Contains(pt))
         {
-            SetOffsetY(wxMin(GetOffsetY() + 4, 0));
+            SetOffsetY(GetOffsetY() + 4);
         }
         else
         {
-            SetOffsetY(wxMax(GetOffsetY() - 4, GetMaxClientHeight() - GetClientSize().y));
+            SetOffsetY(GetOffsetY() - 4);
         }
         m_overflowTimer.StartOnce(OVERFLOW_REPEAT_TIMEOUT);
     }

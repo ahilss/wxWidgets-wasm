@@ -968,6 +968,15 @@ public:
         return new wxWasmGraphicsContext(this, dc);
     }
 
+#if wxUSE_PRINTING_ARCHITECTURE
+    virtual wxGraphicsContext* CreateContext(
+        const wxPrinterDC& WXUNUSED(dc)) wxOVERRIDE
+    {
+        wxFAIL_MSG(wxT("CreateContext for a printer is not implemented"));
+        return NULL;
+    }
+#endif
+
     virtual wxGraphicsContext* CreateContextFromNativeContext(void* WXUNUSED(context)) wxOVERRIDE
     {
         wxFAIL_MSG(wxT("CreateContextFromNativeContext is not implemented"));

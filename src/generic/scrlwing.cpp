@@ -278,17 +278,9 @@ bool wxScrollHelperEvtHandler::ProcessEvent(wxEvent& event)
 #ifndef __WXGTK20__
     else if ( evType == wxEVT_MOUSEWHEEL )
     {
-        auto& wheelEvent = static_cast<wxMouseEvent&>(event);
-#ifdef __WXWASM__
-        const int orientation = wheelEvent.GetWheelAxis() ==
-            wxMOUSE_WHEEL_HORIZONTAL ? wxHORIZONTAL : wxVERTICAL;
-
-        // Let the parent handle the wheel when this control cannot scroll.
-        if ( m_scrollHelper->GetScrollLines(orientation) >
-             m_scrollHelper->GetScrollPageSize(orientation) )
-#endif
+        if ( m_scrollHelper->HandleOnMouseWheel(
+                 static_cast<wxMouseEvent&>(event)) )
         {
-            m_scrollHelper->HandleOnMouseWheel(wheelEvent);
             return true;
         }
     }
@@ -1022,11 +1014,20 @@ void wxScrollHelperBase::HandleOnMouseLeave(wxMouseEvent& event)
 
 #if wxUSE_MOUSEWHEEL
 
-void wxScrollHelperBase::HandleOnMouseWheel(wxMouseEvent& event)
+bool wxScrollHelperBase::HandleOnMouseWheel(wxMouseEvent& event)
 {
-    m_wheelRotation += event.GetWheelRotation();
-    int lines = m_wheelRotation / event.GetWheelDelta();
-    m_wheelRotation -= lines * event.GetWheelDelta();
+    const bool horizontal = event.GetWheelAxis() == wxMOUSE_WHEEL_HORIZONTAL;
+    const int orientation = horizontal ? wxHORIZONTAL : wxVERTICAL;
+    const bool canScroll = GetScrollLines(orientation) >
+                           GetScrollPageSize(orientation);
+    int lines = 0;
+
+    if ( canScroll )
+    {
+        m_wheelRotation += event.GetWheelRotation();
+        lines = m_wheelRotation / event.GetWheelDelta();
+        m_wheelRotation -= lines * event.GetWheelDelta();
+    }
 
     if (lines != 0)
     {
@@ -1034,10 +1035,10 @@ void wxScrollHelperBase::HandleOnMouseWheel(wxMouseEvent& event)
         wxScrollWinEvent newEvent;
 
         newEvent.SetPosition(0);
-        newEvent.SetOrientation( event.GetWheelAxis() == 0 ? wxVERTICAL : wxHORIZONTAL);
+        newEvent.SetOrientation(orientation);
         newEvent.SetEventObject(m_win);
 
-        if ( event.GetWheelAxis() == wxMOUSE_WHEEL_HORIZONTAL )
+        if ( horizontal )
             lines = -lines;
 
         if (event.IsPageScroll())
@@ -1062,6 +1063,8 @@ void wxScrollHelperBase::HandleOnMouseWheel(wxMouseEvent& event)
                 m_win->GetEventHandler()->ProcessEvent(newEvent);
         }
     }
+
+    return canScroll;
 }
 
 #endif // wxUSE_MOUSEWHEEL

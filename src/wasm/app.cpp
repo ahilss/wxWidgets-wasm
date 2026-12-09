@@ -14,6 +14,7 @@
 #include "wx/dnd.h"
 #include "wx/nonownedwnd.h"
 #include "wx/toplevel.h"
+#include "wx/weakref.h"
 #include "wx/window.h"
 
 #include "wx/private/eventloopsourcesmanager.h"
@@ -214,13 +215,15 @@ bool wxApp::HandleKeyEvent(wxKeyEvent *event)
     }
 }
 
-void wxApp::SendMouseEventToWindow(wxMouseEvent *event, wxWindow *window)
+bool wxApp::SendMouseEventToWindow(wxMouseEvent *event, wxWindow *window)
 {
+    wxASSERT(window != NULL);
+    wxASSERT(event != NULL);
+
+    bool handled = false;
+
     if (window->IsEnabled())
     {
-        wxASSERT(window != NULL);
-        wxASSERT(event != NULL);
-
         wxPoint mousePosition = event->GetPosition();
         wxPoint clientPosition = window->ScreenToClient(mousePosition);
         //wxPoint screenPosition = window->GetScreenPosition();
@@ -232,8 +235,10 @@ void wxApp::SendMouseEventToWindow(wxMouseEvent *event, wxWindow *window)
         event->SetEventObject(window);
         event->SetId(window->GetId());
 
-        window->HandleWindowEvent(*event);
+        handled = window->HandleWindowEvent(*event);
     }
+
+    return handled;
 }
 
 void wxApp::UpdateMouseState(const wxMouseEvent& event)
@@ -320,13 +325,24 @@ void wxApp::HandleMouseEvent(wxMouseEvent *event)
 
 void wxApp::HandleMouseWheelEvent(wxMouseEvent *event)
 {
-    wxPoint mousePosition = event->GetPosition();
+    const wxPoint mousePosition = event->GetPosition();
     UpdateMouseState(*event);
-    wxWindow *window = GetMouseWindow(mousePosition);
 
-    if (window != NULL)
+    wxMouseEvent wheelEvent(*event);
+    wxWeakRef<wxWindow> window(GetMouseWindow(mousePosition));
+
+    while (window)
     {
-        SendMouseEventToWindow(event, window);
+        wheelEvent.SetPosition(mousePosition);
+        const bool handled = SendMouseEventToWindow(&wheelEvent, window.get());
+
+        if (handled || !window || window->IsTopLevel() ||
+            (window->GetExtraStyle() & wxWS_EX_BLOCK_EVENTS))
+        {
+            break;
+        }
+
+        window = window->GetParent();
     }
 }
 

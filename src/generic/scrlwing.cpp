@@ -278,8 +278,19 @@ bool wxScrollHelperEvtHandler::ProcessEvent(wxEvent& event)
 #ifndef __WXGTK20__
     else if ( evType == wxEVT_MOUSEWHEEL )
     {
-        m_scrollHelper->HandleOnMouseWheel((wxMouseEvent &)event);
-        return true;
+        auto& wheelEvent = static_cast<wxMouseEvent&>(event);
+#ifdef __WXWASM__
+        const int orientation = wheelEvent.GetWheelAxis() ==
+            wxMOUSE_WHEEL_HORIZONTAL ? wxHORIZONTAL : wxVERTICAL;
+
+        // Let the parent handle the wheel when this control cannot scroll.
+        if ( m_scrollHelper->GetScrollLines(orientation) >
+             m_scrollHelper->GetScrollPageSize(orientation) )
+#endif
+        {
+            m_scrollHelper->HandleOnMouseWheel(wheelEvent);
+            return true;
+        }
     }
 #endif
 #endif // wxUSE_MOUSEWHEEL

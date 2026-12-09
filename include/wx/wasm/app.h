@@ -55,7 +55,7 @@ public:
 protected:
     void SetKeyPressed(long keyCode, bool pressed);
 
-    void SendMouseEventToWindow(wxMouseEvent *event, wxWindow *window);
+    bool SendMouseEventToWindow(wxMouseEvent *event, wxWindow *window);
 
     void ResetInputState();
     void UpdateMouseState(const wxMouseEvent& event);

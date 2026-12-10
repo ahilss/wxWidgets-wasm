@@ -386,6 +386,8 @@ protected:
     }
 
 private:
+    wxPen GetDividerPen() const;
+
     // data
     wxSize m_sizeScrollbarArrow;
 
@@ -716,6 +718,23 @@ wxColour wxWasmColourScheme::GetBackground(wxWindow *win) const
 
 wxColour wxWasmColourScheme::Get(wxWasmColourScheme::StdColour col) const
 {
+    const wxApp::Palette& palette = wxTheApp->GetPalette();
+    const wxColour* colour = NULL;
+
+    switch ( col )
+    {
+        case FRAME:
+        case WINDOW:         colour = &palette.window; break;
+        case CONTROL:        colour = &palette.control; break;
+        case CONTROL_TEXT:   colour = &palette.controlText; break;
+        case HIGHLIGHT:      colour = &palette.highlight; break;
+        case SHADOW_OUT:     colour = &palette.shadowOut; break;
+        default:             break;
+    }
+
+    if ( colour && colour->IsOk() )
+        return *colour;
+
     if ( wxTheApp->GetAppearance() == wxApp::Appearance::Light )
     {
         switch ( col )
@@ -990,15 +1009,21 @@ int wxWasmRenderer::GetTextBorderWidth(const wxTextCtrl * WXUNUSED(text)) const
 // lines and frames
 // ----------------------------------------------------------------------------
 
+wxPen wxWasmRenderer::GetDividerPen() const
+{
+    const wxColour& divider = wxTheApp->GetPalette().divider;
+    return divider.IsOk() ? wxPen(divider) : m_penMediumGrey;
+}
+
 void wxWasmRenderer::DrawHorizontalLine(wxDC& dc, wxCoord y, wxCoord x1, wxCoord x2)
 {
-    dc.SetPen(m_penMediumGrey);
+    dc.SetPen(GetDividerPen());
     dc.DrawLine(x1, y, x2 + 1, y);
 }
 
 void wxWasmRenderer::DrawVerticalLine(wxDC& dc, wxCoord x, wxCoord y1, wxCoord y2)
 {
-    dc.SetPen(m_penMediumGrey);
+    dc.SetPen(GetDividerPen());
     dc.DrawLine(x, y1, x, y2 + 1);
 }
 
@@ -1868,7 +1893,8 @@ void wxWasmRenderer::DoDrawMenuItem(wxDC& dc,
         DrawBackground(dc, wxSCHEME_COLOUR(m_scheme, HIGHLIGHT), rect);
         dc.SetTextForeground(wxSCHEME_COLOUR(m_scheme, HIGHLIGHT_TEXT));
     }
-    else if ( wxTheApp->GetAppearance() != wxApp::Appearance::System )
+    else if ( wxTheApp->GetAppearance() != wxApp::Appearance::System ||
+              wxTheApp->GetPalette().controlText.IsOk() )
     {
         dc.SetTextForeground(wxSCHEME_COLOUR(m_scheme, CONTROL_TEXT));
     }
@@ -1955,8 +1981,9 @@ void wxWasmRenderer::DrawMenuSeparator(wxDC& dc,
                                       const wxMenuGeometryInfo& geomInfo)
 {
     y += MENU_VERT_MARGIN;
-    if ( wxTheApp->GetAppearance() == wxApp::Appearance::System )
-        dc.SetPen(m_penMediumGrey);
+    if ( wxTheApp->GetAppearance() == wxApp::Appearance::System &&
+         !wxTheApp->GetPalette().shadowOut.IsOk() )
+        dc.SetPen(GetDividerPen());
     else
         dc.SetPen(wxPen(wxSCHEME_COLOUR(m_scheme, SHADOW_OUT)));
     dc.DrawLine(0, y, geomInfo.GetSize().x + 1, y);

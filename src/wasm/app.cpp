@@ -60,14 +60,24 @@ wxApp::AppearanceResult wxApp::SetAppearance(Appearance appearance)
     if (appearance != GetAppearance())
     {
         m_appearance = appearance;
-
-        for (wxWindow* window : wxTopLevelWindows)
-        {
-            window->Refresh();
-        }
+        RefreshAppearance();
     }
 
     return AppearanceResult::Ok;
+}
+
+void wxApp::SetPalette(const Palette& palette)
+{
+    m_palette = palette;
+    RefreshAppearance();
+}
+
+void wxApp::RefreshAppearance()
+{
+    for (wxWindow* window : wxTopLevelWindows)
+    {
+        window->Refresh();
+    }
 }
 
 void wxApp::Paint()

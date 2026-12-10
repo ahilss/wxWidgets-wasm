@@ -9,6 +9,7 @@
 #ifndef _WX_WASM_APP_H_
 #define _WX_WASM_APP_H_
 
+#include "wx/colour.h"
 #include "wx/event.h"
 #include "wx/hashset.h"
 #include "wx/kbdstate.h"
@@ -30,6 +31,19 @@ public:
 
     AppearanceResult SetAppearance(Appearance appearance) wxOVERRIDE;
     Appearance GetAppearance() const { return m_appearance; }
+
+    struct Palette
+    {
+        wxColour window;
+        wxColour control;
+        wxColour controlText;
+        wxColour highlight;
+        wxColour shadowOut;
+        wxColour divider;
+    };
+
+    void SetPalette(const Palette& palette);
+    const Palette& GetPalette() const { return m_palette; }
 
     void Paint();
 
@@ -64,7 +78,10 @@ protected:
 private:
     wxDECLARE_DYNAMIC_CLASS(wxApp);
 
+    void RefreshAppearance();
+
     Appearance m_appearance;
+    Palette m_palette;
 
     // Display
     wxWasmDisplay *m_display;

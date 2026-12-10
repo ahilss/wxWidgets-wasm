@@ -728,6 +728,7 @@ wxColour wxWasmColourScheme::Get(wxWasmColourScheme::StdColour col) const
         case CONTROL:        colour = &palette.control; break;
         case CONTROL_TEXT:   colour = &palette.controlText; break;
         case HIGHLIGHT:      colour = &palette.highlight; break;
+        case HIGHLIGHT_TEXT: colour = &palette.highlightText; break;
         case SHADOW_OUT:     colour = &palette.shadowOut; break;
         default:             break;
     }

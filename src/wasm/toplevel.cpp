@@ -205,6 +205,10 @@ void wxTopLevelWindowWasm::SetTitle(const wxString &title)
 
 wxColour wxTopLevelWindowWasm::GetTitleBarBackgroundColour() const
 {
+    const wxColour& background = wxTheApp->GetPalette().titleBarBackground;
+    if (background.IsOk())
+        return background;
+
     if (wxTheApp->GetAppearance() == wxApp::Appearance::System)
         return TITLE_BAR_BACKGROUND_COLOUR;
 

@@ -40,6 +40,8 @@ public:
         wxColour highlight;
         wxColour shadowOut;
         wxColour divider;
+        wxColour highlightText;
+        wxColour titleBarBackground;
     };
 
     void SetPalette(const Palette& palette);

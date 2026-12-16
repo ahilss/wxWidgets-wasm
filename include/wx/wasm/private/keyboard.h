@@ -18,4 +18,7 @@ bool EmscriptenKeyboardEventToWXEvent(int emscriptenEventType,
 bool KeyCodeNeedsKeyDownEvent(int keyCode);
 bool KeyCodeNeedsCharEvent(int keyCode);
 
+void wxWasmShowKeyboard(bool numeric, const wxPoint& pos);
+void wxWasmHideKeyboard();
+
 #endif // _WX_WASM_PRIVATE_KEYBOARD_H_

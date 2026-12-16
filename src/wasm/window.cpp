@@ -17,7 +17,9 @@
 #include "wx/log.h"
 #include "wx/menu.h"
 #include "wx/nonownedwnd.h"
+#include "wx/textentry.h"
 #include "wx/wasm/private/display.h"
+#include "wx/wasm/private/keyboard.h"
 
 #include <emscripten.h>
 
@@ -67,6 +69,7 @@ wxWindowWasm::~wxWindowWasm()
     }
     if (gs_focusWindow == this)
     {
+        wxWasmHideKeyboard();
         gs_focusWindow = NULL;
     }
     if (gs_nextFocusWindow == this)
@@ -92,6 +95,13 @@ void wxWindowWasm::Init()
     m_childNeedsPaint = true;
     m_selfNeedsPaint = true;
     m_verticalPanEnabled = false;
+}
+
+wxWindowWasm::TouchKeyboard wxWindowWasm::GetTouchKeyboard() const
+{
+    const wxTextEntry* entry = WXGetTextEntry();
+    return entry && entry->IsEditable() ? TouchKeyboard::Text
+                                        : TouchKeyboard::None;
 }
 
 bool wxWindowWasm::EnableTouchEvents(int eventsMask)
@@ -235,6 +245,7 @@ void wxWindowWasm::KillFocus()
     wxCHECK_RET(gs_focusWindow == this,
                 "killing focus on window that doesn't have it" );
 
+    wxWasmHideKeyboard();
     gs_focusWindow = NULL;
 
     if ( m_isBeingDeleted )

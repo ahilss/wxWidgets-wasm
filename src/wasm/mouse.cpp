@@ -13,6 +13,7 @@
 #include "wx/popupwin.h"
 #include "wx/weakref.h"
 #include "wx/window.h"
+#include "wx/wasm/private/keyboard.h"
 #include "wx/wasm/private/mouse.h"
 #include "wx/log.h"
 #include <emscripten/html5.h>
@@ -326,6 +327,24 @@ void UpdateTouch(wxApp& app, int type, const EmscriptenTouchEvent& input,
     }
 
     SendTouchMouseEvent(app, input, ended ? wxEVT_LEFT_UP : wxEVT_MOTION, pos);
+
+    if (type == EMSCRIPTEN_EVENT_TOUCHEND)
+    {
+        // Focus must be requested during the gesture that tapped the editor.
+        using Keyboard = wxWindow::TouchKeyboard;
+        Keyboard mode = Keyboard::None;
+        wxWindow* target = touch.target.get();
+
+        if (target && target == wxWindow::DoFindFocus() &&
+            target->IsEnabled() && target->IsShownOnScreen() &&
+            target->GetScreenRect().Contains(pos))
+            mode = target->GetTouchKeyboard();
+
+        if (mode == Keyboard::None)
+            wxWasmHideKeyboard();
+        else
+            wxWasmShowKeyboard(mode == Keyboard::Numeric, pos);
+    }
 }
 
 } // anonymous namespace
@@ -348,11 +367,11 @@ bool wxWasmHandleTouch(wxApp& app, int type, const EmscriptenTouchEvent& input)
         touch.previous = wxPoint(point.targetX, point.targetY);
         touch.startTime = input.timestamp;
         wxWindow* window = app.GetMouseWindow(touch.previous);
+        touch.target = window;
         // A captured popup also receives touches outside it for dismissal.
         if (window && window->IsVerticalPanEnabled() && window->IsEnabled() &&
             window->GetScreenRect().Contains(touch.previous))
         {
-            touch.target = window;
             touch.mode = TouchMode::PendingPan;
         }
         else

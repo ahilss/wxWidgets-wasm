@@ -12,7 +12,123 @@
 #include "wx/log.h"
 #include "wx/utils.h"
 
+#include <emscripten.h>
 #include <emscripten/html5.h>
+
+#include "wx/wasm/private/keyboard.h"
+
+void wxWasmHideKeyboard()
+{
+    EM_ASM({
+        const input = Module['wxTouchInput'];
+
+        if (input) {
+            Module['wxTouchInput'] = null;
+            input.blur();
+            input.remove();
+        }
+    });
+}
+
+void wxWasmShowKeyboard(bool numeric, const wxPoint& pos)
+{
+    wxWasmHideKeyboard();
+    EM_ASM({
+        const input = document.createElement('textarea');
+        input.inputMode = $0 ? 'numeric' : 'text';
+        input.tabIndex = -1;
+        input.autocomplete = 'off';
+        input.autocapitalize = 'off';
+        input.setAttribute('autocorrect', 'off');
+        input.spellcheck = false;
+        Object.assign(input.style, {
+            position: 'fixed', left: $1 + 'px', top: $2 + 'px',
+            width: '1px', height: '1px', padding: '0', border: '0',
+            opacity: '0', pointerEvents: 'none', fontSize: '16px'
+        });
+
+        // Keep a character on either side so both delete keys produce input
+        // even though the actual text and selection live in wx.
+        const marker = String.fromCharCode(8203);
+        function reset() {
+            input.value = marker + marker;
+            input.setSelectionRange(1, 1);
+        }
+
+        function active() {
+            return Module['wxTouchInput'] === input &&
+                   document.activeElement === input;
+        }
+
+        function send(type, key, code) {
+            return active() && window.dispatchEvent(new KeyboardEvent(type, {
+                key: key, code: code, cancelable: true
+            }));
+        }
+
+        function commit(type) {
+            const value = input.value;
+            reset();
+
+            if (type === 'deleteContentBackward' ||
+                type === 'deleteContentForward') {
+                const key = type === 'deleteContentBackward'
+                    ? 'Backspace' : 'Delete';
+                send('keydown', key, key);
+                send('keyup', key, key);
+            } else {
+                const start = value.startsWith(marker) ? 1 : 0;
+                const end = value.length - (value.endsWith(marker) ? 1 : 0);
+                const text = value.slice(start, end);
+
+                for (const ch of text) {
+                    const enter = ch === String.fromCharCode(10);
+                    const digit = ch >= '0' && ch <= '9';
+                    const code = enter ? 'Enter' : digit ? 'Digit' + ch : "";
+                    const key = enter ? code : ch;
+
+                    if (!code || send('keydown', key, code))
+                        send('keypress', enter ? String.fromCharCode(13) : ch,
+                             code);
+
+                    if (code)
+                        send('keyup', key, code);
+                }
+            }
+        }
+
+        // Let hardware shortcuts and navigation reach the normal wx handlers.
+        // IMEs often send only an unidentified key followed by an input event.
+        function onKey(event) {
+            if (event.isComposing || event.keyCode === 229 || !event.code ||
+                event.key === 'Unidentified')
+                event.stopPropagation();
+        }
+
+        input.addEventListener('keydown', onKey);
+        input.addEventListener('keypress', onKey);
+        input.addEventListener('keyup', onKey);
+        let composing = false;
+        input.addEventListener('compositionstart', () => { composing = true; });
+        input.addEventListener('compositionend', () => {
+            composing = false;
+            // Some engines send a final input after compositionend.
+            setTimeout(() => {
+                if (active() && !composing && input.value !== marker + marker)
+                    commit();
+            }, 0);
+        });
+        input.addEventListener('input', event => {
+            if (active() && !composing && !event.isComposing)
+                commit(event.inputType);
+        });
+
+        Module['wxTouchInput'] = input;
+        document.body.appendChild(input);
+        reset();
+        input.focus({ preventScroll: true });
+    }, numeric, pos.x, pos.y);
+}
 
 namespace
 {

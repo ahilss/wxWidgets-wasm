@@ -46,6 +46,9 @@ public:
     bool EnableTouchEvents(int eventsMask) wxOVERRIDE;
     bool IsVerticalPanEnabled() const { return m_verticalPanEnabled; }
 
+    enum class TouchKeyboard { None, Text, Numeric };
+    virtual TouchKeyboard GetTouchKeyboard() const;
+
     virtual void WarpPointer(int x, int y) wxOVERRIDE;
 
     virtual void Refresh(bool eraseBackground = true,

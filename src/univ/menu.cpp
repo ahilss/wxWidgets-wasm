@@ -2449,7 +2449,10 @@ void wxMenuBar::OnLeftDown(wxMouseEvent& event)
         else // on item
         {
             wxLogTrace(wxT("mousecapture"), wxT("Capturing mouse from wxMenuBar::OnLeftDown"));
-            CaptureMouse();
+
+            // Escape can dismiss the popup while the bar keeps capture.
+            if ( !HasCapture() )
+                CaptureMouse();
 
             // show it as selected
             RefreshItem((size_t)m_current);

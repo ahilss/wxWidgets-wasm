@@ -214,13 +214,11 @@ bool wxStdAnyButtonInputHandler::HandleMouse(wxInputConsumer *consumer,
 
             return true;
         }
-        else if ( event.LeftUp() )
+        else if ( event.LeftUp() && m_winCapture == consumer->GetInputWindow()
+                  && m_winCapture == wxWindow::GetCapture() )
         {
-            if ( m_winCapture )
-            {
-                m_winCapture->ReleaseMouse();
-                m_winCapture = NULL;
-            }
+            m_winCapture->ReleaseMouse();
+            m_winCapture = NULL;
 
             if ( m_winHasMouse )
             {

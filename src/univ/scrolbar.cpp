@@ -879,7 +879,7 @@ wxStdScrollBarInputHandler::wxStdScrollBarInputHandler(wxRenderer *renderer,
                           : wxStdInputHandler(handler)
 {
     m_renderer = renderer;
-    m_winCapture = NULL;
+    m_btnCapture = -1;
     m_htLast = wxHT_NOWHERE;
     m_timerScroll = NULL;
 }
@@ -912,9 +912,15 @@ void wxStdScrollBarInputHandler::SetElementState(wxScrollBar *control,
 bool wxStdScrollBarInputHandler::OnScrollTimer(wxScrollBar *scrollbar,
                                                const wxControlAction& action)
 {
+    if ( !m_winCapture || m_winCapture != wxWindow::GetCapture() )
+    {
+        m_timerScroll->Stop();
+        return false;
+    }
+
     int oldThumbPos = scrollbar->GetThumbPosition();
     scrollbar->PerformAction(action);
-    if ( scrollbar->GetThumbPosition() != oldThumbPos )
+    if ( m_winCapture && scrollbar->GetThumbPosition() != oldThumbPos )
         return true;
 
     // we scrolled till the end
@@ -929,7 +935,7 @@ void wxStdScrollBarInputHandler::StopScrolling(wxScrollBar *control)
     if ( m_winCapture )
     {
         m_winCapture->ReleaseMouse();
-        m_winCapture = NULL;
+        m_winCapture.Release();
     }
 
     m_btnCapture = -1;
@@ -1002,8 +1008,10 @@ bool wxStdScrollBarInputHandler::HandleMouse(wxInputConsumer *consumer,
         // and hold capture until the same mouse button is released
         if ( event.ButtonDown() || event.ButtonDClick() )
         {
-            if ( !m_winCapture )
+            // Hiding a dialog releases capture without a button-up event.
+            if ( !m_winCapture || m_winCapture != wxWindow::GetCapture() )
             {
+                wxDELETE(m_timerScroll);
                 m_btnCapture = btn;
                 m_winCapture = consumer->GetInputWindow();
 
@@ -1067,29 +1075,16 @@ bool wxStdScrollBarInputHandler::HandleMouse(wxInputConsumer *consumer,
             //else: mouse already captured, nothing to do
         }
         // release mouse if the *same* button went up
-        else if ( btn == m_btnCapture )
+        else if ( btn == m_btnCapture && m_winCapture == scrollbar &&
+                  scrollbar->HasCapture() )
         {
-            if ( m_winCapture )
-            {
-                if ( m_winCapture->HasCapture() )
-                    StopScrolling(scrollbar);
+            StopScrolling(scrollbar);
 
-                // if we were dragging the thumb, send the last event
-                if ( m_htLast == wxHT_SCROLLBAR_THUMB )
-                {
-                    scrollbar->PerformAction(wxACTION_SCROLL_THUMB_RELEASE);
-                }
+            if ( m_htLast == wxHT_SCROLLBAR_THUMB )
+                scrollbar->PerformAction(wxACTION_SCROLL_THUMB_RELEASE);
 
-                m_htLast = ht;
-                Highlight(scrollbar, true);
-            }
-            else
-            {
-                // this is not supposed to happen as the button can't go up
-                // without going down previously and then we'd have
-                // m_winCapture by now
-                wxFAIL_MSG( wxT("logic error in mouse capturing code") );
-            }
+            m_htLast = ht;
+            Highlight(scrollbar, true);
         }
     }
 
@@ -1101,7 +1096,7 @@ bool wxStdScrollBarInputHandler::HandleMouseMove(wxInputConsumer *consumer,
 {
     wxScrollBar *scrollbar = wxStaticCast(consumer->GetInputWindow(), wxScrollBar);
 
-    if ( m_winCapture )
+    if ( m_winCapture == scrollbar && scrollbar->HasCapture() )
     {
         if ( (m_htLast == wxHT_SCROLLBAR_THUMB) && event.Dragging() )
         {

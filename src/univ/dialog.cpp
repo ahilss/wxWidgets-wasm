@@ -51,7 +51,8 @@ void wxDialog::Init()
 
 wxDialog::~wxDialog()
 {
-    // if the dialog is modal, this will end its event loop
+    // A modal callback can call Destroy() on this same dialog.
+    m_modalCallback = nullptr;
     Show(false);
 
     delete m_eventLoop;

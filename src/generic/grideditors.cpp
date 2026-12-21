@@ -86,6 +86,15 @@ void wxGridCellEditorEvtHandler::OnKillFocus(wxFocusEvent& event)
     if (m_inSetFocus)
         return;
 
+#if defined(__WXUNIVERSAL__) && wxUSE_COMBOBOX
+    // The popup takes focus before the selected value reaches the editor.
+    wxComboBox* const combo = wxDynamicCast(m_editor->GetWindow(), wxComboBox);
+    wxWindow* const popup = combo ? combo->GetPopupWindow() : NULL;
+
+    if ( popup && popup->IsDescendant(event.GetWindow()) )
+        return;
+#endif
+
     DismissEditor();
 }
 

@@ -189,7 +189,8 @@ bool wxApp::HandleKeyEvent(wxKeyEvent *event)
 {
     //printf("HandleKeyEvent: %d\n", event->GetEventType());
 
-    wxWindow *window = wxWindow::FindFocus();
+    // FindFocus() maps the focused text field to its composite parent.
+    wxWindow *window = wxWindow::DoFindFocus();
     //printf("KeyEvent: window %p\n", window);
 
     if (window != NULL && window->IsEnabled())

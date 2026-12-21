@@ -1357,10 +1357,16 @@ void wxComboCtrlBase::PositionTextCtrl( int textCtrlXAdjust, int textCtrlYAdjust
         if ( y < customBorder )
             y = customBorder;
 
+#ifdef __WXWASM__
+        // A previous resize may have clipped the field to a single pixel.
+        const int height = tcSizeY;
+#else
+        const int height = wxDefaultCoord;
+#endif
         m_text->SetSize(x,
                         y,
                         m_tcArea.width - m_tcArea.x - x,
-                        -1 );
+                        height);
 
         // Make sure textctrl doesn't exceed the bottom custom border
         wxSize tsz = m_text->GetSize();
